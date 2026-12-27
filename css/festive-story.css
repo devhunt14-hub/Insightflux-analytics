@@ -1,0 +1,612 @@
+/*
+ * InsightFlux Analytics - Colourful Christmas & New Year 2027 Movie Experience
+ * Palette: Christmas Red (#DC2626), Emerald Green (#059669), Golden Yellow (#F59E0B),
+ *          Snow White (#FFFFFF), Icy Blue (#38BDF8), Royal Purple (#6C38FF), Festive Orange (#F97316)
+ * No emojis. No Christmas lights.
+ */
+
+/* 1. Scroll & Layout Stability */
+html.lenis,
+html.lenis body {
+  height: auto;
+  scroll-behavior: auto !important;
+}
+
+html.gsap-ready {
+  overflow-x: visible !important;
+}
+
+body {
+  overflow-x: clip !important;
+}
+
+html.gsap-ready .reveal,
+html.gsap-ready .reveal-left,
+html.gsap-ready .reveal-right,
+html.gsap-ready .reveal-zoom {
+  transition: none !important;
+}
+
+/* 2. Festive Scroll Progress Bar */
+.festive-scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 4px;
+  background: linear-gradient(90deg, #DC2626 0%, #F59E0B 25%, #059669 50%, #38BDF8 75%, #6C38FF 100%);
+  transform-origin: left center;
+  transform: scaleX(0);
+  z-index: 10010;
+  pointer-events: none;
+}
+
+/* 3. Split-Text Masking & Gradient Preservation */
+.split-word-mask {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  padding-bottom: 0.14em;
+  margin-bottom: -0.14em;
+}
+
+.split-word-inner {
+  display: inline-block;
+  will-change: transform, opacity;
+}
+
+.hero-welcome-title .hero-title-gradient .split-word-inner {
+  background: linear-gradient(135deg, #6C38FF 0%, #4338CA 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: #6C38FF;
+}
+
+.cursive-accent .split-word-inner {
+  color: #6C38FF;
+  -webkit-text-fill-color: #6C38FF;
+}
+
+/* 4. Continuous Snowfall Canvas */
+#festive-snow-canvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 9990;
+}
+
+/* 5. Hero Winter Clouds & Snowy Ground Accent */
+.festive-clouds-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 180px;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.festive-cloud {
+  position: absolute;
+  opacity: 0.72;
+  will-change: transform;
+}
+
+/* Hero Illustrated Christmas Stage (Santa, Trees, Presents, Penguins) */
+.festive-hero-stage {
+  position: relative;
+  width: 100%;
+  max-width: 1280px;
+  margin: 1.5rem auto 0;
+  height: 165px;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(56, 189, 248, 0.12) 0%, rgba(255, 255, 255, 0.78) 78%, #FFFFFF 100%);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  z-index: 2;
+}
+
+.festive-snow-hill {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 46px;
+}
+
+.festive-hero-trees {
+  position: absolute;
+  bottom: 14px;
+  right: 24px;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.festive-santa-actor {
+  position: absolute;
+  bottom: 14px;
+  left: -130px;
+  width: 112px;
+  height: 122px;
+  will-change: transform;
+}
+
+.festive-presents-cluster {
+  position: absolute;
+  bottom: 14px;
+  left: 38%;
+  width: 150px;
+  height: 70px;
+}
+
+.festive-penguins-pair {
+  position: absolute;
+  bottom: 14px;
+  right: 220px;
+  width: 110px;
+  height: 76px;
+}
+
+/* 6. Scroll-Story Sky Stage (Flying Sleigh + Reindeer + Falling Presents) */
+.festive-sky-stage {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9985;
+  overflow: hidden;
+}
+
+.festive-sleigh-group {
+  position: absolute;
+  top: 15%;
+  left: -420px;
+  width: 380px;
+  height: 130px;
+  will-change: transform, opacity;
+  opacity: 0;
+}
+
+.festive-falling-gift {
+  position: absolute;
+  top: -70px;
+  width: 44px;
+  height: 44px;
+  will-change: transform, opacity;
+  opacity: 0;
+}
+
+/* 7. Christmas Village Horizon Section (Above New Year Finale) */
+.festive-village-band {
+  position: relative;
+  width: 100%;
+  background: linear-gradient(180deg, #FAF9FE 0%, #E0F2FE 55%, #FFFFFF 100%);
+  padding-top: 2.5rem;
+  overflow: hidden;
+  border-top: 1px solid rgba(56, 189, 248, 0.25);
+}
+
+.festive-village-caption {
+  text-align: center;
+  max-width: 720px;
+  margin: 0 auto 1rem;
+  padding: 0 1.25rem;
+}
+
+.festive-village-eyebrow {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #059669;
+  background: rgba(5, 150, 105, 0.1);
+  padding: 0.35rem 0.9rem;
+  border-radius: 9999px;
+  margin-bottom: 0.6rem;
+}
+
+.festive-village-title {
+  font-family: 'Space Grotesk', 'Outfit', sans-serif;
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: #1E1B4B;
+  margin: 0;
+}
+
+.festive-village-svg-wrap {
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  display: block;
+}
+
+.festive-village-svg-wrap svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* 8. NEW YEAR 2027 GRAND FINALE */
+.new-year-finale {
+  position: relative;
+  overflow: hidden;
+  padding: 4.5rem 1.5rem 4rem;
+  background: linear-gradient(135deg, #1E1B4B 0%, #4C1D95 45%, #0F172A 100%);
+  color: #FFFFFF;
+  text-align: center;
+}
+
+#festive-fireworks-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.festive-balloons-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 2;
+}
+
+.festive-balloon {
+  position: absolute;
+  bottom: -120px;
+  width: 54px;
+  height: 82px;
+  will-change: transform;
+}
+
+.new-year-content {
+  position: relative;
+  z-index: 3;
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+/* Animated Flip Calendar (DEC 2026 -> JAN 2027) */
+.ny-calendar-card {
+  width: 148px;
+  margin: 0 auto 2rem;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #FFFFFF;
+  color: #0F172A;
+  box-shadow: 0 20px 45px rgba(0, 0, 0, 0.35);
+  border: 2px solid #F59E0B;
+}
+
+.ny-calendar-header {
+  background: #DC2626;
+  color: #FFFFFF;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  padding: 0.45rem 0.5rem;
+  text-transform: uppercase;
+  transition: background-color 0.5s ease;
+}
+
+.ny-calendar-header.is-jan {
+  background: #059669;
+}
+
+.ny-calendar-body {
+  padding: 0.75rem 0.5rem 0.9rem;
+}
+
+.ny-calendar-day {
+  font-family: 'Outfit', sans-serif;
+  font-size: 2.5rem;
+  font-weight: 900;
+  line-height: 1;
+  color: #1E1B4B;
+}
+
+.ny-calendar-year {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #6C38FF;
+  margin-top: 0.25rem;
+  letter-spacing: 0.08em;
+}
+
+/* 3D-Style New Year 2027 Typography */
+.ny-3d-heading {
+  font-family: 'Outfit', sans-serif;
+  font-size: clamp(2.6rem, 6vw, 4.75rem);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  margin: 0 0 0.85rem;
+  line-height: 1.05;
+  background: linear-gradient(135deg, #FFFFFF 0%, #FBBF24 45%, #F97316 75%, #38BDF8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 6px 0 rgba(15, 23, 42, 0.55));
+}
+
+.ny-sub-lines {
+  font-family: 'Space Grotesk', 'Outfit', sans-serif;
+  font-size: clamp(1rem, 2.2vw, 1.35rem);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #E0F2FE;
+  margin: 0 auto 2rem;
+  line-height: 1.7;
+}
+
+.ny-finale-actions {
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.ny-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.85rem 1.8rem;
+  border-radius: 9999px;
+  background: linear-gradient(135deg, #F59E0B 0%, #DC2626 100%);
+  color: #FFFFFF;
+  font-weight: 700;
+  font-size: 0.95rem;
+  text-decoration: none;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 12px 28px rgba(220, 38, 38, 0.35);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.ny-btn-primary:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 34px rgba(245, 158, 11, 0.45);
+}
+
+.ny-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.85rem 1.5rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  color: #FFFFFF;
+  font-weight: 600;
+  font-size: 0.92rem;
+  cursor: pointer;
+  transition: background 0.25s ease, transform 0.25s ease;
+}
+
+.ny-btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.22);
+  transform: translateY(-2px);
+}
+
+/* 9. Portfolio & Card Polish */
+.portfolio-card {
+  overflow: hidden;
+}
+
+.portfolio-card img {
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, clip-path;
+}
+
+.portfolio-card:hover img {
+  transform: scale(1.04);
+}
+
+/* 10. Responsive Adjustments */
+@media (max-width: 1024px) {
+  .festive-penguins-pair {
+    right: 165px;
+    width: 90px;
+  }
+  .festive-sleigh-group {
+    width: 280px;
+    height: 100px;
+  }
+}
+
+@media (max-width: 768px) {
+  .festive-hero-stage {
+    height: 130px;
+  }
+  .festive-penguins-pair {
+    display: none;
+  }
+  .festive-presents-cluster {
+    left: 44%;
+    width: 110px;
+  }
+  .festive-santa-actor {
+    width: 88px;
+    height: 98px;
+  }
+  .festive-sleigh-group {
+    width: 220px;
+    height: 82px;
+  }
+  .new-year-finale {
+    padding: 3rem 1rem;
+  }
+}
+
+/* 11. Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  .festive-scroll-progress,
+  #festive-snow-canvas,
+  #festive-fireworks-canvas,
+  #festive-confetti-canvas,
+  #festive-intro-splash,
+  .festive-sky-stage,
+  .festive-balloons-layer {
+    display: none !important;
+  }
+}
+
+/* 12. Uploaded Transparent Christmas Header Logo (Bigger & Crisp) */
+.header-logo-banner-img {
+  height: 64px !important;
+  max-height: 68px !important;
+  width: auto !important;
+  object-fit: contain;
+  display: block;
+}
+
+@media (max-width: 768px) {
+  .header-logo-banner-img {
+    height: 48px !important;
+    max-height: 50px !important;
+  }
+}
+
+/* 13. Cinematic Fireworks Boom Opening Splash */
+#festive-intro-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 10099;
+  background: radial-gradient(circle at 50% 45%, #3B0764 0%, #1E1B4B 55%, #0F172A 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  overflow: hidden;
+}
+
+#festive-intro-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.festive-intro-logo-card {
+  position: relative;
+  z-index: 2;
+  background: #FFFFFF;
+  padding: 1.5rem 2.25rem;
+  border-radius: 26px;
+  box-shadow: 0 25px 70px rgba(0, 0, 0, 0.45), 0 0 0 3px rgba(251, 191, 36, 0.55);
+  max-width: 400px;
+  width: 88%;
+  text-align: center;
+  will-change: transform, opacity;
+}
+
+.festive-intro-logo-card img {
+  width: 100%;
+  height: auto;
+  display: block;
+  margin: 0 auto;
+}
+
+.festive-intro-tagline {
+  position: relative;
+  z-index: 2;
+  margin-top: 1.25rem;
+  font-family: 'Space Grotesk', 'Outfit', sans-serif;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #FDE68A;
+}
+
+.festive-intro-skip {
+  position: relative;
+  z-index: 2;
+  margin-top: 1.25rem;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: #FFFFFF;
+  padding: 0.45rem 1.1rem;
+  border-radius: 9999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.festive-intro-skip:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+/* 14. Realistic New Year 2027 Spotlights & Confetti Layer */
+#festive-fireworks-canvas {
+  mix-blend-mode: screen;
+}
+
+#festive-confetti-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ny-spotlight-beam {
+  position: absolute;
+  bottom: -40px;
+  width: 240px;
+  height: 140%;
+  background: linear-gradient(to top, rgba(251, 191, 36, 0.18), rgba(56, 189, 248, 0.06) 50%, transparent 90%);
+  transform-origin: bottom center;
+  pointer-events: none;
+  z-index: 1;
+  filter: blur(8px);
+}
+
+/* 15. Mobile Header Flying Santa Vehicle with Gifts */
+.mobile-header-santa-track {
+  display: none;
+}
+
+@media (max-width: 1140px) {
+  .mobile-header-santa-track {
+    display: block;
+    position: absolute;
+    left: 120px;
+    right: 68px;
+    top: 50%;
+    height: 46px;
+    transform: translateY(-50%);
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  .mobile-header-santa-sleigh {
+    position: absolute;
+    left: -140px;
+    top: 2px;
+    width: 132px;
+    height: 42px;
+    will-change: transform;
+  }
+
+  .mobile-header-santa-sleigh svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+}

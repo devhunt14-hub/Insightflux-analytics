@@ -1,0 +1,3013 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>InsightFlux Analytics | Employee Portal</title>
+  
+  <!-- Google Fonts: Lexend (HIT) & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Firebase Compat SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  
+  <!-- React & ReactDOM Standalone -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js" crossorigin></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js" crossorigin></script>
+  
+  <!-- Babel Standalone for runtime JSX -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.22.20/babel.min.js" crossorigin></script>
+  
+  <!-- Tailwind CSS Play CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- FontAwesome for standard icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- PDF Export Libraries -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  
+  <!-- VS Code Codicons for UI visual sync -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@vscode/codicons@0.0.17/dist/codicon.css">
+
+  <!-- Connect helper to parse config -->
+  <script src="js/firebase-helper.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Lexend', 'sans-serif'],
+            heading: ['Lexend', 'sans-serif']
+          },
+          colors: {
+            brand: {
+              purple: '#ed6f26',
+              purpleLight: '#ff893b',
+              navy: '#002147',
+              gold: '#ffd42a',
+              bg: '#f4f7fb',
+              panel: '#ffffff',
+              border: '#E2E8F0',
+              textDark: '#002147',
+              textMuted: '#526071'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #f4f7fb;
+      color: #002147;
+      font-family: 'Lexend', sans-serif;
+    }
+    
+    /* Scrollbar Styling */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f4f7fb;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #ed6f26;
+    }
+  </style>
+</head>
+<body class="overflow-hidden select-none bg-brand-bg">
+
+  <!-- React Mount Point -->
+  <div id="react-root" class="w-full min-h-[100dvh] h-[100dvh]"></div>
+
+  <!-- React Application Implementation -->
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // Default Fallback Employees for Auto-seeding
+    const defaultEmployees = {
+      'sudharsan': { name: 'Sudharsan Valampuri', role: 'System Admin', pass: 'Su@12345', avatar: 'SV', email: 'sudharsan@insightflux.com', joinDate: '2026-01-01' },
+      'developer': { name: 'Alex Miller', role: 'Full Stack Dev', pass: 'dev@2026', avatar: 'AM', email: 'alex@insightflux.com', joinDate: '2026-02-15' },
+      'analyst': { name: 'Sarah Connor', role: 'Data Analyst', pass: 'analyst@bi', avatar: 'SC', email: 'sarah@insightflux.com', joinDate: '2026-03-10' }
+    };
+
+    // Image Compression Utility (Canvas downscaling for Firestore safety)
+    function compressImage(file, maxWidth = 400, maxHeight = 400, quality = 0.75) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = function(e) {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = function() {
+            let width = img.width;
+            let height = img.height;
+            if (width > height) {
+              if (width > maxWidth) {
+                height = Math.round((height * maxWidth) / width);
+                width = maxWidth;
+              }
+            } else {
+              if (height > maxHeight) {
+                width = Math.round((width * maxHeight) / height);
+                height = maxHeight;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            resolve(dataUrl);
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function App() {
+      const [db, setDb] = useState(window.db || null);
+      const [currentUser, setCurrentUser] = useState(sessionStorage.getItem('employee_user') || null);
+      const [employeeData, setEmployeeData] = useState(null);
+      const [loading, setLoading] = useState(true);
+      
+      // Panel State Control (No Editor tabs)
+      const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard' | 'tasks' | 'attendance' | 'meetings' | 'leaves' | 'profile'
+      const [showRightSidebar, setShowRightSidebar] = useState(true);
+
+      // Edit Profile Modal states
+      const [showEditProfileModal, setShowEditProfileModal] = useState(false);
+      const [editEmpName, setEditEmpName] = useState('');
+      const [editEmpEmail, setEditEmpEmail] = useState('');
+      const [editEmpPass, setEditEmpPass] = useState('');
+      const [editEmpSaving, setEditEmpSaving] = useState(false);
+
+      // Database Listeners States
+      const [tasks, setTasks] = useState([]);
+      const [attendance, setAttendance] = useState([]);
+      const [leaves, setLeaves] = useState([]);
+      const [meetings, setMeetings] = useState([]);
+      const [activities, setActivities] = useState([]);
+      const [assignedClients, setAssignedClients] = useState([]);
+      const [leads, setLeads] = useState([]);
+
+      // Lead Generation & Follow-Ups states
+      const [leadFilterStatus, setLeadFilterStatus] = useState('all');
+      const [leadSearch, setLeadSearch] = useState('');
+      const [newLeadName, setNewLeadName] = useState('');
+      const [newLeadCompany, setNewLeadCompany] = useState('');
+      const [newLeadPhone, setNewLeadPhone] = useState('');
+      const [newLeadEmail, setNewLeadEmail] = useState('');
+      const [newLeadSource, setNewLeadSource] = useState('Cold Call');
+      const [newLeadService, setNewLeadService] = useState('');
+      const [newLeadStatus, setNewLeadStatus] = useState('New');
+      const [newLeadFollowUpDate, setNewLeadFollowUpDate] = useState('');
+      const [newLeadNotes, setNewLeadNotes] = useState('');
+      const [selectedLead, setSelectedLead] = useState(null);
+      const [followUpStatus, setFollowUpStatus] = useState('Follow-Up');
+      const [followUpDateInput, setFollowUpDateInput] = useState('');
+      const [followUpNoteInput, setFollowUpNoteInput] = useState('');
+      const [showFollowUpModal, setShowFollowUpModal] = useState(false);
+
+      const handleAddLead = async (e) => {
+        e.preventDefault();
+        if (!db || !currentUser || !newLeadName.trim() || !newLeadPhone.trim()) return;
+        const empName = employeeData?.name || currentUser;
+        try {
+          await db.collection('insightflux_leads').add({
+            leadName: newLeadName.trim(),
+            company: newLeadCompany.trim(),
+            phone: newLeadPhone.trim(),
+            email: newLeadEmail.trim(),
+            source: newLeadSource,
+            service: newLeadService.trim(),
+            status: newLeadStatus,
+            followUpDate: newLeadFollowUpDate,
+            notes: newLeadNotes.trim(),
+            assignedEmployee: currentUser,
+            assignedEmployeeName: empName,
+            createdBy: currentUser,
+            followUpHistory: newLeadNotes.trim() ? [{
+              date: new Date().toISOString().split('T')[0],
+              status: newLeadStatus,
+              note: newLeadNotes.trim(),
+              by: empName
+            }] : [],
+            createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+          logActivity(`Added new lead: ${newLeadName.trim()}`, "Leads");
+          setNewLeadName('');
+          setNewLeadCompany('');
+          setNewLeadPhone('');
+          setNewLeadEmail('');
+          setNewLeadService('');
+          setNewLeadStatus('New');
+          setNewLeadFollowUpDate('');
+          setNewLeadNotes('');
+          alert("Lead added successfully!");
+        } catch (err) {
+          console.error("Failed to add lead:", err);
+          alert("Error adding lead: " + err.message);
+        }
+      };
+
+      const openFollowUpModal = (lead) => {
+        setSelectedLead(lead);
+        setFollowUpStatus(lead.status || 'Follow-Up');
+        setFollowUpDateInput(lead.followUpDate || '');
+        setFollowUpNoteInput('');
+        setShowFollowUpModal(true);
+      };
+
+      const handleSaveFollowUp = async (e) => {
+        e.preventDefault();
+        if (!db || !selectedLead) return;
+        const empName = employeeData?.name || currentUser;
+        const history = Array.isArray(selectedLead.followUpHistory) ? [...selectedLead.followUpHistory] : [];
+        if (followUpNoteInput.trim()) {
+          history.unshift({
+            date: new Date().toISOString().split('T')[0],
+            status: followUpStatus,
+            note: followUpNoteInput.trim(),
+            by: empName
+          });
+        }
+        try {
+          await db.collection('insightflux_leads').doc(selectedLead.id).update({
+            status: followUpStatus,
+            followUpDate: followUpDateInput,
+            notes: followUpNoteInput.trim() || selectedLead.notes || '',
+            followUpHistory: history,
+            updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+          logActivity(`Updated follow-up for ${selectedLead.leadName} (${followUpStatus})`, "Leads");
+          setShowFollowUpModal(false);
+          setSelectedLead(null);
+        } catch (err) {
+          console.error("Failed to update follow-up:", err);
+          alert("Error updating follow-up: " + err.message);
+        }
+      };
+
+      // Client Progress Form states
+      const [selectedClient, setSelectedClient] = useState(null);
+      const [clientProgressVal, setClientProgressVal] = useState(0);
+      const [clientStatusVal, setClientStatusVal] = useState('Planning');
+      const [clientNoteVal, setClientNoteVal] = useState('');
+      const [clientImageBase64, setClientImageBase64] = useState('');
+      const [showClientUpdateModal, setShowClientUpdateModal] = useState(false);
+
+      // Task details modal selector
+      const [selectedTask, setSelectedTask] = useState(null);
+      const [taskProgressVal, setTaskProgressVal] = useState(0);
+      const [taskFilterStatus, setTaskFilterStatus] = useState('all');
+
+      // Meetings Creation Form states
+      const [meetTopic, setMeetTopic] = useState('');
+      const [meetTime, setMeetTime] = useState('');
+      const [meetUrl, setMeetUrl] = useState('');
+
+      // Quotation Generator states
+      const todayIso = new Date().toISOString().split('T')[0];
+      const validIso = (() => {
+        const d = new Date();
+        d.setDate(d.getDate() + 15);
+        return d.toISOString().split('T')[0];
+      })();
+      const [qtLogo, setQtLogo] = useState('assets/logo.jpeg');
+      const [qtCompanyName, setQtCompanyName] = useState('InsightFlux Analytics');
+      const [qtCompanyDesc, setQtCompanyDesc] = useState('Data Analytics • AI Solutions • Corporate Training');
+      const [qtCompanyEmail, setQtCompanyEmail] = useState('contact@insightfluxanalytics.com');
+      const [qtCompanyWebsite, setQtCompanyWebsite] = useState('www.insightfluxanalytics.com');
+      const [qtNumber, setQtNumber] = useState(() => `QT-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 900)}`);
+      const [qtCurrency, setQtCurrency] = useState('₹');
+      const [qtDate, setQtDate] = useState(todayIso);
+      const [qtValid, setQtValid] = useState(validIso);
+      const [qtClientName, setQtClientName] = useState('');
+      const [qtClientEmail, setQtClientEmail] = useState('');
+      const [qtClientPhone, setQtClientPhone] = useState('');
+      const [qtClientAddr, setQtClientAddr] = useState('');
+      const [qtTax, setQtTax] = useState(18);
+      const [qtDiscount, setQtDiscount] = useState(0);
+      const [qtNotes, setQtNotes] = useState('1. 50% advance payment upon project confirmation; 50% upon final delivery.\n2. This quotation is valid for 15 days from the issue date.\n3. All analytics deliverables include 14 days of post-delivery support.');
+      const [qtItems, setQtItems] = useState([
+        { desc: 'Business Intelligence & Analytics Dashboard', qty: 1, price: 25000 }
+      ]);
+
+      const handleQtLogoUpload = (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => setQtLogo(ev.target.result);
+        reader.readAsDataURL(file);
+      };
+
+      const resetQtLogo = () => setQtLogo('assets/logo.jpeg');
+
+      const addQtItem = () => setQtItems(prev => [...prev, { desc: '', qty: 1, price: 0 }]);
+
+      const removeQtItem = (idx) => {
+        setQtItems(prev => prev.length <= 1 ? [{ desc: '', qty: 1, price: 0 }] : prev.filter((_, i) => i !== idx));
+      };
+
+      const updateQtItem = (idx, field, value) => {
+        setQtItems(prev => prev.map((item, i) => {
+          if (i !== idx) return item;
+          return { ...item, [field]: field === 'desc' ? value : (parseFloat(value) || 0) };
+        }));
+      };
+
+      const printEmployeeQuotation = () => {
+        const el = document.getElementById('emp-quotation-preview-sheet');
+        if (!el) return;
+        const win = window.open('', '_blank', 'width=900,height=700');
+        if (!win) {
+          alert("Please allow pop-ups to print the quotation.");
+          return;
+        }
+        win.document.write(`<!DOCTYPE html><html><head><title>${qtCompanyName} - Quotation</title><style>body{margin:0;padding:20px;background:#fff;font-family:Arial,sans-serif;}@media print{body{padding:0;}}</style></head><body>${el.outerHTML}</body></html>`);
+        win.document.close();
+        win.focus();
+        setTimeout(() => win.print(), 400);
+      };
+
+      const downloadEmployeeQuotationPDF = async () => {
+        const sheet = document.getElementById('emp-quotation-preview-sheet');
+        if (!sheet) return;
+        const safeNum = (qtNumber || 'Quotation').replace(/[^a-zA-Z0-9_-]/g, '_');
+        if (typeof html2canvas === 'undefined' || !window.jspdf) {
+          alert("PDF library not loaded. Opening Print dialog instead.");
+          printEmployeeQuotation();
+          return;
+        }
+        try {
+          const canvas = await html2canvas(sheet, { scale: 2, useCORS: true, allowTaint: true, backgroundColor: '#ffffff' });
+          const imgData = canvas.toDataURL('image/png');
+          const { jsPDF } = window.jspdf;
+          const pdf = new jsPDF('p', 'mm', 'a4');
+          const pageWidth = pdf.internal.pageSize.getWidth();
+          const margin = 10;
+          const imgWidth = pageWidth - margin * 2;
+          const imgHeight = (canvas.height * imgWidth) / canvas.width;
+          pdf.addImage(imgData, 'PNG', margin, margin, imgWidth, imgHeight);
+          pdf.save(`InsightFlux_Quotation_${safeNum}.pdf`);
+        } catch (err) {
+          console.error("PDF error:", err);
+          printEmployeeQuotation();
+        }
+      };
+
+      // Auth states
+      const [loginUser, setLoginUser] = useState('');
+      const [loginPass, setLoginPass] = useState('');
+      const [loginError, setLoginError] = useState('');
+      const [loginLoading, setLoginLoading] = useState(false);
+
+      // Task Modal Form states
+      const [showTaskModal, setShowTaskModal] = useState(false);
+      const [taskTitle, setTaskTitle] = useState('');
+      const [taskDesc, setTaskDesc] = useState('');
+      const [taskPriority, setTaskPriority] = useState('medium');
+
+      // Leave Request Form states
+      const [leaveStart, setLeaveStart] = useState('');
+      const [leaveEnd, setLeaveEnd] = useState('');
+      const [leaveType, setLeaveType] = useState('Casual Leave');
+      const [leaveReason, setLeaveReason] = useState('');
+
+      // Clock State
+      const [timeClock, setTimeClock] = useState(new Date().toLocaleTimeString('en-US'));
+
+      // 1. Establish db link
+      useEffect(() => {
+        if (window.db) {
+          setDb(window.db);
+        }
+        const handleReady = (e) => {
+          setDb(e.detail.db);
+        };
+        window.addEventListener('firebaseReady', handleReady);
+        return () => window.removeEventListener('firebaseReady', handleReady);
+      }, []);
+
+      // 2. Real-time Employee Profile metadata listener
+      useEffect(() => {
+        if (!db || !currentUser) {
+          setLoading(false);
+          return;
+        }
+
+        const docRef = db.collection('insightflux_employees').doc(currentUser);
+        const unsubscribe = docRef.onSnapshot(async (doc) => {
+          try {
+            if (!doc.exists) {
+              if (defaultEmployees[currentUser]) {
+                await docRef.set(defaultEmployees[currentUser]);
+              } else {
+                sessionStorage.removeItem('employee_user');
+                setCurrentUser(null);
+                setLoading(false);
+                return;
+              }
+            } else {
+              setEmployeeData(doc.data());
+              setLoading(false);
+            }
+          } catch (e) {
+            console.error("Failed to process employee profile sync:", e);
+            setLoading(false);
+          }
+        }, (err) => {
+          console.error("Failed to listen to employee profile:", err);
+          setLoading(false);
+        });
+
+        return () => unsubscribe();
+      }, [db, currentUser]);
+
+      // 3. Clock update
+      useEffect(() => {
+        const timer = setInterval(() => {
+          setTimeClock(new Date().toLocaleTimeString('en-US'));
+        }, 1000);
+        return () => clearInterval(timer);
+      }, []);
+
+      // 4. Activity logging wrapper
+      const logActivity = async (actionText, actionType = 'System') => {
+        if (!db || !currentUser) return;
+        const now = new Date();
+        const stamp = now.toLocaleString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }) + ' | ' + now.toLocaleDateString();
+        try {
+          await db.collection('insightflux_activities').add({
+            username: currentUser,
+            text: actionText,
+            type: actionType,
+            time: stamp,
+            timestamp: firebase.firestore.FieldValue.serverTimestamp()
+          });
+        } catch (e) {
+          console.error("Failed to write activity logs:", e);
+        }
+      };
+
+      // 5. Log panel transitions
+      useEffect(() => {
+        if (!currentUser || !db) return;
+        if (activeTab === 'tasks') {
+          logActivity("Viewed task board.", "Tasks");
+        } else if (activeTab === 'profile') {
+          logActivity("Viewed employee profile.", "Profile");
+        } else if (activeTab === 'attendance') {
+          logActivity("Checked daily attendance card.", "Attendance");
+        } else if (activeTab === 'leaves') {
+          logActivity("Opened leave request history panel.", "Leaves");
+        } else if (activeTab === 'dashboard') {
+          logActivity("Accessed console dashboard panel.", "Dashboard");
+        } else if (activeTab === 'meetings') {
+          logActivity("Viewed corporate scheduled meetings room.", "Meetings");
+        }
+      }, [activeTab, currentUser, db]);
+
+      // 6. Firestore listeners setup (real-time listeners)
+      useEffect(() => {
+        if (!db || !currentUser) return;
+
+        // A. Tasks listener
+        const unsubscribeTasks = db.collection('insightflux_tasks')
+          .where('assignee', '==', currentUser)
+          .onSnapshot(snapshot => {
+            let list = [];
+            snapshot.forEach(doc => {
+              list.push({ id: doc.id, ...doc.data() });
+            });
+            setTasks(list);
+          });
+
+        // B. Attendance listener
+        const unsubscribeAttendance = db.collection('insightflux_attendance')
+          .where('username', '==', currentUser)
+          .onSnapshot(snapshot => {
+            let list = [];
+            snapshot.forEach(doc => {
+              list.push({ id: doc.id, ...doc.data() });
+            });
+            list.sort((a, b) => b.punchIn.localeCompare(a.punchIn));
+            setAttendance(list);
+          });
+
+        // C. Leaves listener
+        const unsubscribeLeaves = db.collection('insightflux_leaves')
+          .where('username', '==', currentUser)
+          .onSnapshot(snapshot => {
+            let list = [];
+            snapshot.forEach(doc => {
+              list.push({ id: doc.id, ...doc.data() });
+            });
+            setLeaves(list);
+          });
+
+        // D. Meetings listener
+        const unsubscribeMeetings = db.collection('insightflux_meetings')
+          .onSnapshot(snapshot => {
+            let list = [];
+            snapshot.forEach(doc => {
+              list.push({ id: doc.id, ...doc.data() });
+            });
+            list.sort((a, b) => a.time.localeCompare(b.time));
+            setMeetings(list);
+          });
+
+        // E. Activity logs listener (filtered for current employee only)
+        const unsubscribeActivities = db.collection('insightflux_activities')
+          .orderBy('timestamp', 'desc')
+          .limit(80)
+          .onSnapshot(snapshot => {
+            let list = [];
+            snapshot.forEach(doc => {
+              const data = doc.data();
+              if (data.username === currentUser) {
+                list.push({ id: doc.id, ...data });
+              }
+            });
+            setActivities(list.slice(0, 12));
+          });
+
+        // F. Assigned Clients listener
+        const unsubscribeClients = db.collection('insightflux_clients')
+          .where('assignedEmployee', '==', currentUser)
+          .onSnapshot(snapshot => {
+            let list = [];
+            snapshot.forEach(doc => {
+              list.push({ id: doc.id, ...doc.data() });
+            });
+            setAssignedClients(list);
+          });
+
+        // G. Assigned Leads & Follow-Ups listener
+        const unsubscribeLeads = db.collection('insightflux_leads')
+          .where('assignedEmployee', '==', currentUser)
+          .onSnapshot(snapshot => {
+            let list = [];
+            snapshot.forEach(doc => {
+              list.push({ id: doc.id, ...doc.data() });
+            });
+            list.sort((a, b) => (b.updatedAt?.seconds || b.createdAt?.seconds || 0) - (a.updatedAt?.seconds || a.createdAt?.seconds || 0));
+            setLeads(list);
+          });
+
+        return () => {
+          unsubscribeTasks();
+          unsubscribeAttendance();
+          unsubscribeLeaves();
+          unsubscribeMeetings();
+          unsubscribeActivities();
+          unsubscribeClients();
+          unsubscribeLeads();
+        };
+      }, [db, currentUser]);
+
+      // 7. Login check submission
+      const handleLoginSubmit = async (e) => {
+        e.preventDefault();
+        setLoginLoading(true);
+        setLoginError('');
+
+        if (!db) {
+          setLoginError("Connecting to database. Please wait a second.");
+          setLoginLoading(false);
+          return;
+        }
+
+        const usernameVal = loginUser.trim().toLowerCase();
+        const passwordVal = loginPass;
+
+        if (!usernameVal || !passwordVal) {
+          setLoginError("Credentials cannot be blank.");
+          setLoginLoading(false);
+          return;
+        }
+
+        try {
+          let authValid = false;
+          let docExists = false;
+          let emp = null;
+          let finalUser = usernameVal;
+
+          const resolvedPrefix = usernameVal.includes('@') ? usernameVal.split('@')[0] : usernameVal;
+
+          let doc = await db.collection('insightflux_employees').doc(usernameVal).get();
+          if (doc.exists) {
+            docExists = true;
+            emp = doc.data();
+            if (emp.pass === passwordVal || emp.password === passwordVal) {
+              authValid = true;
+              finalUser = usernameVal;
+            }
+          }
+
+          if (!authValid && usernameVal.includes('@')) {
+            doc = await db.collection('insightflux_employees').doc(resolvedPrefix).get();
+            if (doc.exists) {
+              docExists = true;
+              emp = doc.data();
+              if (emp.pass === passwordVal || emp.password === passwordVal) {
+                authValid = true;
+                finalUser = resolvedPrefix;
+              }
+            }
+          }
+
+          if (!authValid && defaultEmployees[resolvedPrefix]) {
+            const defAcc = defaultEmployees[resolvedPrefix];
+            if (defAcc.pass === passwordVal) {
+              authValid = true;
+              finalUser = resolvedPrefix;
+              if (docExists) {
+                await db.collection('insightflux_employees').doc(finalUser).update({ pass: passwordVal });
+              } else {
+                await db.collection('insightflux_employees').doc(finalUser).set(defAcc);
+              }
+            }
+          }
+
+          if (authValid) {
+            sessionStorage.setItem('employee_user', finalUser);
+            setCurrentUser(finalUser);
+            logActivity("Employee logged in successfully.", "Session Start");
+          } else {
+            setLoginError("Invalid username or password!");
+          }
+        } catch (err) {
+          console.error("Login verification failed:", err);
+          setLoginError("Database connectivity error!");
+        } finally {
+          setLoginLoading(false);
+        }
+      };
+
+      // 8. Signout action
+      const handleLogout = () => {
+        logActivity("Employee signed out safely.", "Session End");
+        sessionStorage.removeItem('employee_user');
+        setCurrentUser(null);
+        setEmployeeData(null);
+        setActiveTab('dashboard');
+      };
+
+      // 9. Task Management operations
+      const handleAddTask = async (e) => {
+        e.preventDefault();
+        if (!db || !currentUser || !taskTitle.trim()) return;
+
+        try {
+          await db.collection('insightflux_tasks').add({
+            title: taskTitle.trim(),
+            desc: taskDesc.trim(),
+            priority: taskPriority,
+            status: 'todo',
+            assignee: currentUser,
+            progress: 0,
+            uploadedFiles: [],
+            fileData: {},
+            timestamp: firebase.firestore.FieldValue.serverTimestamp()
+          });
+          logActivity(`Added task: '${taskTitle.trim()}'`, 'Tasks');
+          setTaskTitle('');
+          setTaskDesc('');
+          setTaskPriority('medium');
+          setShowTaskModal(false);
+        } catch (err) {
+          console.error("Task add failed:", err);
+        }
+      };
+
+      const handleUpdateTaskStatus = async (taskId, newStatus) => {
+        if (!db) return;
+        try {
+          await db.collection('insightflux_tasks').doc(taskId).update({ status: newStatus });
+          logActivity(`Updated task status to '${newStatus}'`, 'Tasks');
+        } catch (err) {
+          console.error("Task update status failed:", err);
+        }
+      };
+
+      // Real-time task progress notification updater
+      const handleUpdateTaskProgress = async (e) => {
+        e.preventDefault();
+        if (!db || !selectedTask) return;
+
+        try {
+          await db.collection('insightflux_tasks').doc(selectedTask.id).update({
+            progress: parseInt(taskProgressVal)
+          });
+          logActivity(`Updated task progress percentage of '${selectedTask.title}' to ${taskProgressVal}%.`, 'Tasks');
+          setSelectedTask(prev => ({ ...prev, progress: parseInt(taskProgressVal) }));
+          alert("Progress percentage updated and sent to administrator successfully.");
+        } catch (err) {
+          console.error("Progress update failed:", err);
+        }
+      };
+
+      // Real-time task document base64 upload
+      const handleTaskAttachmentUpload = (e) => {
+        const file = e.target.files[0];
+        if (!file || !db || !selectedTask) return;
+
+        const reader = new FileReader();
+        reader.onloadend = async () => {
+          const base64String = reader.result;
+          const currentFiles = selectedTask.uploadedFiles || [];
+          const currentData = selectedTask.fileData || {};
+
+          const updatedFiles = [...currentFiles, file.name];
+          const updatedData = { ...currentData, [file.name]: base64String };
+
+          try {
+            await db.collection('insightflux_tasks').doc(selectedTask.id).update({
+              uploadedFiles: updatedFiles,
+              fileData: updatedData
+            });
+            logActivity(`Uploaded document '${file.name}' for task '${selectedTask.title}'`, 'Tasks');
+            setSelectedTask(prev => ({ ...prev, uploadedFiles: updatedFiles, fileData: updatedData }));
+            alert(`Document '${file.name}' attached to task successfully.`);
+          } catch (err) {
+            console.error("Task attachment failed:", err);
+            alert("Database Error: Failed to attach document.");
+          }
+        };
+        reader.readAsDataURL(file);
+      };
+
+      // Download/View base64 attachment in new tab iframe
+      const handleViewAttachment = (fileName) => {
+        if (!selectedTask || !selectedTask.fileData || !selectedTask.fileData[fileName]) return;
+        const dataUrl = selectedTask.fileData[fileName];
+        const newWindow = window.open();
+        if (newWindow) {
+          newWindow.document.write(
+            `<iframe src="${dataUrl}" frameborder="0" style="border:0; top:0; left:0; bottom:0; right:0; width:100%; height:100%;" allowfullscreen></iframe>`
+          );
+        }
+      };
+
+      // Helper: Session & Break Detector based on current clock time
+      const getActiveShiftSessionInfo = (nowDate = new Date()) => {
+        const hours = nowDate.getHours();
+        const mins = nowDate.getMinutes();
+        const totalMins = hours * 60 + mins;
+
+        // Off-hours before 10:00 AM (600)
+        if (totalMins < 600) {
+          return { type: 'off_hours', canPunchIn: false, name: 'Off-Shift (Before 10:00 AM)', code: 'OFF' };
+        }
+        // Session 1: 10:00 AM (600) to 11:15 AM (675)
+        if (totalMins >= 600 && totalMins <= 675) {
+          return { type: 'work', canPunchIn: true, name: 'Session 1 (10:00 AM - 11:15 AM)', code: 'S1' };
+        }
+        // Tea Break 1: 11:16 AM (676) to 11:30 AM (690)
+        if (totalMins >= 676 && totalMins <= 690) {
+          return { type: 'break', canPunchIn: false, name: 'Tea Break 1', timing: '11:16 AM - 11:30 AM', code: 'TB1' };
+        }
+        // Session 2: 11:31 AM (691) to 01:00 PM (780)
+        if (totalMins >= 691 && totalMins <= 780) {
+          return { type: 'work', canPunchIn: true, name: 'Session 2 (11:31 AM - 1:00 PM)', code: 'S2' };
+        }
+        // Lunch Break: 01:01 PM (781) to 02:15 PM (855)
+        if (totalMins >= 781 && totalMins <= 855) {
+          return { type: 'break', canPunchIn: false, name: 'Lunch Break', timing: '01:01 PM - 02:15 PM', code: 'LB' };
+        }
+        // Session 3: 02:16 PM (856) to 03:30 PM (930)
+        if (totalMins >= 856 && totalMins <= 930) {
+          return { type: 'work', canPunchIn: true, name: 'Session 3 (2:16 PM - 3:30 PM)', code: 'S3' };
+        }
+        // Tea Break 2: 03:31 PM (931) to 03:45 PM (945)
+        if (totalMins >= 931 && totalMins <= 945) {
+          return { type: 'break', canPunchIn: false, name: 'Tea Break 2', timing: '03:31 PM - 03:45 PM', code: 'TB2' };
+        }
+        // Session 4: 03:46 PM (946) to 05:00 PM (1020)
+        if (totalMins >= 946 && totalMins <= 1020) {
+          return { type: 'work', canPunchIn: true, name: 'Session 4 (3:46 PM - 5:00 PM)', code: 'S4' };
+        }
+
+        return { type: 'off_hours', canPunchIn: false, name: 'Shift Hours Closed (After 5:00 PM)', code: 'CLOSED' };
+      };
+
+      // 10. Attendance Punch Actions (Real-time and clean)
+      const activePunchRecord = attendance.find(log => log.punchIn && !log.punchOut);
+      
+      const handlePunchIn = async (overrideSession = null) => {
+        if (!db || !currentUser) return;
+        const now = new Date();
+        const activeInfo = getActiveShiftSessionInfo(now);
+
+        if (!activeInfo.canPunchIn && !overrideSession) {
+          alert(`Punch In is restricted during ${activeInfo.name}.\n\nPunch In is only active during session start times:\n- Session 1: 10:00 AM - 11:15 AM\n- Session 2: 11:31 AM - 01:00 PM\n- Session 3: 02:16 PM - 03:30 PM\n- Session 4: 03:46 PM - 05:00 PM`);
+          return;
+        }
+
+        const dateString = now.toISOString().split('T')[0];
+        const timeString = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const sessionName = overrideSession || activeInfo.name;
+
+        try {
+          await db.collection('insightflux_attendance').add({
+            username: currentUser,
+            date: dateString,
+            punchIn: timeString,
+            punchOut: null,
+            duration: null,
+            session: sessionName,
+            sessionCode: activeInfo.code || 'S',
+            timestamp: firebase.firestore.FieldValue.serverTimestamp()
+          });
+          logActivity(`Punched in daily attendance (${sessionName}).`, "Attendance");
+        } catch (err) {
+          console.error("Punch In failed:", err);
+        }
+      };
+
+      const handlePunchOut = async () => {
+        if (!db || !activePunchRecord) return;
+        const now = new Date();
+        const timeString = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+        // Calculate actual duration in hours dynamically
+        let durationText = "0.0 hrs";
+        try {
+          const inDate = new Date(`${activePunchRecord.date} ${activePunchRecord.punchIn}`);
+          const outDate = now;
+          if (!isNaN(inDate)) {
+            const diffMs = outDate - inDate;
+            const diffHours = (diffMs / (1000 * 60 * 60)).toFixed(2);
+            durationText = diffHours + " hrs";
+          }
+        } catch (e) {
+          console.error("Failed to compute shift duration:", e);
+        }
+
+        try {
+          await db.collection('insightflux_attendance').doc(activePunchRecord.id).update({
+            punchOut: timeString,
+            duration: durationText
+          });
+          logActivity("Punched out from shift. Duration: " + durationText, "Attendance");
+        } catch (err) {
+          console.error("Punch Out failed:", err);
+        }
+      };
+
+      // Real-time dynamic working hours sum
+      const calculateWeeklyHours = () => {
+        let totalMs = 0;
+        attendance.forEach(log => {
+          if (log.punchIn && log.date) {
+            const inDate = new Date(`${log.date} ${log.punchIn}`);
+            const outDate = log.punchOut 
+              ? new Date(`${log.date} ${log.punchOut}`) 
+              : new Date();
+            if (!isNaN(inDate) && !isNaN(outDate)) {
+              totalMs += (outDate - inDate);
+            }
+          }
+        });
+        return (totalMs / (1000 * 60 * 60)).toFixed(1) + ' hrs';
+      };
+
+      // Real-time dynamic leave balance subtraction (18 base)
+      const calculateLeaveBalance = () => {
+        const approvedLeaves = leaves.filter(l => l.status === 'Approved');
+        let taken = 0;
+        approvedLeaves.forEach(l => {
+          const start = new Date(l.startDate);
+          const end = new Date(l.endDate);
+          if (!isNaN(start) && !isNaN(end)) {
+            const diffTime = Math.abs(end - start);
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)) + 1;
+            taken += diffDays;
+          }
+        });
+        return Math.max(0, 18 - taken) + ' days';
+      };
+
+      // 11. Leave Requests operations
+      const handleApplyLeave = async (e) => {
+        e.preventDefault();
+        if (!db || !currentUser || !leaveStart || !leaveEnd || !leaveReason.trim()) return;
+
+        try {
+          await db.collection('insightflux_leaves').add({
+            username: currentUser,
+            startDate: leaveStart,
+            endDate: leaveEnd,
+            type: leaveType,
+            reason: leaveReason.trim(),
+            status: 'Pending',
+            timestamp: firebase.firestore.FieldValue.serverTimestamp()
+          });
+          logActivity(`Submitted leave request for ${leaveType}`, "Leaves");
+          setLeaveStart('');
+          setLeaveEnd('');
+          setLeaveReason('');
+          alert("Leave request submitted successfully for administrator review.");
+        } catch (err) {
+          console.error("Leave request add failed:", err);
+        }
+      };
+
+      // 12. Real-time Profile photo conversion & write to DB with Canvas Downscaling
+      const handlePhotoUpload = async (e) => {
+        const file = e.target.files[0];
+        if (!file || !db || !currentUser) return;
+
+        try {
+          const compressedDataUrl = await compressImage(file, 400, 400, 0.75);
+          await db.collection('insightflux_employees').doc(currentUser).set({
+            profilePhoto: compressedDataUrl
+          }, { merge: true });
+          setEmployeeData(prev => ({ ...prev, profilePhoto: compressedDataUrl }));
+          logActivity("Updated profile photo.", "Profile");
+          alert("Profile photo updated successfully!");
+        } catch (err) {
+          console.error("Profile photo write failed:", err);
+          alert("Database Error: Failed to upload photo. " + (err.message || ''));
+        }
+      };
+
+      // Profile details edit handlers
+      const openEditProfileModal = () => {
+        setEditEmpName(employeeData?.name || '');
+        setEditEmpEmail(employeeData?.email || '');
+        setEditEmpPass(employeeData?.pass || '');
+        setShowEditProfileModal(true);
+      };
+
+      const handleSaveProfile = async (e) => {
+        e.preventDefault();
+        if (!db || !currentUser || !editEmpName.trim()) return;
+        setEditEmpSaving(true);
+        try {
+          const avatarLetters = editEmpName.trim().split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2);
+          const updatePayload = {
+            name: editEmpName.trim(),
+            email: editEmpEmail.trim(),
+            avatar: avatarLetters
+          };
+          if (editEmpPass.trim()) {
+            updatePayload.pass = editEmpPass.trim();
+          }
+          await db.collection('insightflux_employees').doc(currentUser).set(updatePayload, { merge: true });
+          setEmployeeData(prev => ({ ...prev, ...updatePayload }));
+          logActivity("Updated employee profile credentials/details.", "Profile");
+          setShowEditProfileModal(false);
+          alert("Profile details updated successfully!");
+        } catch (err) {
+          console.error("Profile update failed:", err);
+          alert("Failed to update profile: " + err.message);
+        } finally {
+          setEditEmpSaving(false);
+        }
+      };
+
+      // 13. Video Meeting scheduling action
+      const handleScheduleMeeting = async (e) => {
+        e.preventDefault();
+        if (!db || !currentUser || !meetTopic.trim() || !meetTime || !meetUrl.trim()) return;
+
+        try {
+          await db.collection('insightflux_meetings').add({
+            title: meetTopic.trim(),
+            time: meetTime.replace('T', ' '),
+            url: meetUrl.trim(),
+            host: employeeData?.name || currentUser,
+            timestamp: firebase.firestore.FieldValue.serverTimestamp()
+          });
+          logActivity(`Scheduled organization video meeting: '${meetTopic.trim()}'`, "Meetings");
+          setMeetTopic('');
+          setMeetTime('');
+          setMeetUrl('');
+          alert("Organization meeting scheduled successfully.");
+        } catch (err) {
+          console.error("Failed to add meeting record:", err);
+        }
+      };
+
+      // 14. Client Progress updates submission
+      const handleUpdateClientProgress = async (e) => {
+        e.preventDefault();
+        if (!db || !currentUser || !selectedClient) return;
+
+        const updateObj = {
+          progress: parseInt(clientProgressVal, 10),
+          status: clientStatusVal,
+          note: clientNoteVal.trim(),
+          image: clientImageBase64 || null,
+          date: new Date().toLocaleString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }) + ' | ' + new Date().toLocaleDateString(),
+          employeeName: employeeData?.name || currentUser
+        };
+
+        try {
+          const clientRef = db.collection('insightflux_clients').doc(selectedClient.id);
+          const doc = await clientRef.get();
+          if (doc.exists) {
+            const currentUpdates = doc.data().updates || [];
+            const newUpdates = [updateObj, ...currentUpdates];
+            await clientRef.update({
+              progress: parseInt(clientProgressVal, 10),
+              status: clientStatusVal,
+              updates: newUpdates,
+              updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            });
+
+            logActivity(`Updated progress for client ${doc.data().name} to ${clientProgressVal}%`, "Clients");
+            
+            setClientNoteVal('');
+            setClientImageBase64('');
+            setSelectedClient(null);
+            setShowClientUpdateModal(false);
+            alert("Client progress updated successfully.");
+          }
+        } catch (err) {
+          console.error("Failed to update client progress:", err);
+          alert("Error: Failed to update client progress in database.");
+        }
+      };
+
+      const handleClientPhotoUpload = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            let width = img.width;
+            let height = img.height;
+            const max_size = 600;
+            if (width > height) {
+              if (width > max_size) {
+                height *= max_size / width;
+                width = max_size;
+              }
+            } else {
+              if (height > max_size) {
+                width *= max_size / height;
+                height = max_size;
+              }
+            }
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.6);
+            setClientImageBase64(dataUrl);
+          };
+          img.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
+      };
+
+      // Render Loader Screen
+      if (loading) {
+        return (
+          <div className="w-screen h-screen flex flex-col justify-center items-center bg-[#fbfbfe] text-slate-800">
+            <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-brand-purple mb-4"></div>
+            <p className="text-xs font-mono uppercase tracking-wider opacity-75">Loading employee portal...</p>
+          </div>
+        );
+      }
+
+      // Render Authentication Login Screen
+      if (!currentUser) {
+        return (
+          <div className="w-screen h-screen flex justify-center items-center bg-[#fbfbfe] font-sans">
+            <div className="w-full max-w-[360px] p-8 bg-white border border-brand-border rounded-2xl text-center shadow-sm">
+              <img src="assets/logo.jpeg" alt="Logo" className="w-12 h-12 object-cover rounded-xl mx-auto mb-4 border border-brand-border" />
+              <h1 className="text-xl font-bold font-heading text-slate-900">Employee Portal</h1>
+              <p className="text-xs text-slate-500 mt-1 mb-6 font-medium">Sign in with corporate credentials.</p>
+
+              {loginError && (
+                <div className="bg-red-500/10 border border-red-500/20 text-red-600 text-xs font-semibold py-2 px-3 rounded-lg mb-4 text-left animate-fade-in">
+                  {loginError}
+                </div>
+              )}
+
+              <form onSubmit={handleLoginSubmit} className="space-y-4 text-left">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1.5 uppercase tracking-wider">Username</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. sudharsan"
+                    className="w-full bg-[#fbfbfe] border border-brand-border rounded-lg py-2.5 px-3 text-slate-900 text-xs outline-none focus:border-brand-purple transition"
+                    value={loginUser}
+                    onChange={e => setLoginUser(e.target.value)}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-500 mb-1.5 uppercase tracking-wider">Password</label>
+                  <input
+                    type="password"
+                    required
+                    placeholder="••••••••"
+                    className="w-full bg-[#fbfbfe] border border-brand-border rounded-lg py-2.5 px-3 text-slate-900 text-xs outline-none focus:border-brand-purple transition"
+                    value={loginPass}
+                    onChange={e => setLoginPass(e.target.value)}
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loginLoading}
+                  className="w-full bg-brand-purple hover:bg-brand-purple/95 py-2.5 rounded-lg text-white font-bold text-xs tracking-wider uppercase transition shadow-sm"
+                >
+                  {loginLoading ? 'Signing In...' : 'Unlock Portal'}
+                </button>
+              </form>
+            </div>
+          </div>
+        );
+      }
+
+      // Render Main Workspace Application (Stripe Minimalist Light Slate Theme + Purple Corporate Accent)
+      return (
+        <div className="w-full min-h-[100dvh] h-[100dvh] flex flex-col bg-brand-bg text-slate-900 overflow-hidden font-sans select-none animate-fade-in">
+          
+          {/* 1. TOP NAVIGATION BAR */}
+          <header className="h-12 bg-white border-b border-brand-border flex items-center justify-between px-3 sm:px-6 shrink-0 z-25 shadow-sm">
+            <div className="flex items-center gap-2 sm:gap-3">
+              <span className="text-sm font-extrabold text-slate-900 tracking-wide font-heading">InsightFlux</span>
+              <span className="text-[9px] bg-brand-purple/10 text-brand-purple border border-brand-purple/20 px-2 py-0.5 rounded font-mono font-bold uppercase truncate max-w-[100px] sm:max-w-none">
+                {employeeData?.role}
+              </span>
+            </div>
+
+            {/* Central Clock widget - Hidden on mobile */}
+            <div className="hidden md:flex items-center bg-brand-bg border border-brand-border rounded-lg px-4 py-1.5 w-64 justify-center text-xs font-mono font-semibold text-slate-700">
+              <span className="codicon codicon-watch text-brand-purple mr-2 text-sm"></span>
+              <span>{timeClock}</span>
+            </div>
+
+            {/* Header controls */}
+            <div className="flex items-center gap-2 sm:gap-3">
+              {employeeData?.role === 'System Admin' && (
+                <a
+                  href="admin.html"
+                  target="_blank"
+                  className="bg-brand-bg hover:bg-brand-border/50 border border-brand-border text-[10px] text-slate-700 uppercase tracking-wider font-bold py-1 px-2.5 sm:py-1.5 sm:px-3 rounded-lg transition"
+                >
+                  <span className="hidden sm:inline">Admin Portal</span>
+                  <span className="sm:hidden">Admin</span>
+                </a>
+              )}
+              
+              {/* Profile dropdown / Signout */}
+              <div className="flex items-center gap-2 sm:gap-3 pl-2 sm:pl-3 border-l border-brand-border">
+                {employeeData?.profilePhoto ? (
+                  <img src={employeeData.profilePhoto} alt="Photo" className="w-7 h-7 rounded-full object-cover border border-brand-border" />
+                ) : (
+                  <div className="w-7 h-7 bg-brand-purple/10 text-brand-purple rounded-full flex items-center justify-center text-[10px] font-bold border border-brand-purple/20">
+                    {employeeData?.avatar || 'SV'}
+                  </div>
+                )}
+                
+                <button onClick={handleLogout} title="Sign Out" className="p-1.5 bg-red-500/10 border border-red-500/20 hover:bg-red-500/20 rounded-lg text-red-600 transition">
+                  <span className="codicon codicon-log-out"></span>
+                </button>
+              </div>
+            </div>
+          </header>
+
+          {/* CENTRAL WORKSPACE LAYOUT */}
+          <div className="flex-1 flex min-h-0 relative">
+            
+            {/* 2. ACTIVITY BAR (LEFTMOST navigation - Labeled & Lighter Sidebar - Hidden on mobile) */}
+            <div className="hidden md:flex w-16 bg-white border-r border-brand-border flex-col items-center py-6 justify-between shrink-0 shadow-sm">
+              <div className="space-y-5 w-full flex flex-col items-center">
+                
+                <img src="assets/logo.jpeg" alt="Logo" className="w-8 h-8 rounded-lg mb-3 object-cover border border-brand-border" />
+                
+                {[
+                  { id: 'dashboard', icon: 'codicon-home', label: 'Home' },
+                  { id: 'tasks', icon: 'codicon-checklist', label: 'Tasks' },
+                  { id: 'clients', icon: 'codicon-organization', label: 'Clients' },
+                  { id: 'leads', icon: 'codicon-person-add', label: 'Leads' },
+                  { id: 'quotation', icon: 'codicon-file', label: 'Quote' },
+                  { id: 'attendance', icon: 'codicon-watch', label: 'Clock' },
+                  { id: 'meetings', icon: 'codicon-video', label: 'Meet' },
+                  { id: 'leaves', icon: 'codicon-calendar', label: 'Leaves' }
+                ].map(item => (
+                  <button
+                    key={item.id}
+                    onClick={() => setActiveTab(item.id)}
+                    title={item.label}
+                    className={`w-12 h-12 flex flex-col items-center justify-center rounded-xl text-center transition ${
+                      activeTab === item.id 
+                        ? 'bg-brand-purple text-white shadow-sm' 
+                        : 'text-slate-400 hover:text-slate-800 hover:bg-brand-bg'
+                    }`}
+                  >
+                    <span className={`codicon ${item.icon} text-lg`}></span>
+                    <span className="text-[9px] mt-1 font-semibold">{item.label}</span>
+                  </button>
+                ))}
+              </div>
+
+              {/* Lower Profile Settings view */}
+              <div className="w-full flex flex-col items-center">
+                <button
+                  onClick={() => setActiveTab('profile')}
+                  title="My Profile"
+                  className={`w-12 h-12 flex flex-col items-center justify-center rounded-xl text-center transition ${
+                    activeTab === 'profile' 
+                      ? 'bg-brand-purple text-white shadow-sm' 
+                      : 'text-slate-400 hover:text-slate-800 hover:bg-brand-bg'
+                  }`}
+                >
+                  <span className="codicon codicon-account text-lg"></span>
+                  <span className="text-[9px] mt-1 font-semibold">Profile</span>
+                </button>
+              </div>
+            </div>
+
+            {/* 3. MAIN CENTRAL CANVAS VIEW AREA */}
+            <div className="flex-1 flex flex-col min-w-0 bg-brand-bg">
+              
+              <div className="flex-1 overflow-y-auto min-h-0 relative font-sans">
+                
+                {/* A. Dynamic Dashboard Widgets View */}
+                {activeTab === 'dashboard' && (
+                  <div className="p-4 sm:p-8 space-y-6 max-w-5xl mx-auto">
+                    
+                    {/* Welcome Card banner */}
+                    <div className="clean-panel p-6 rounded-2xl flex items-center gap-4 bg-white shadow-sm border-l-4 border-l-brand-purple">
+                      <div className="text-3xl shrink-0">🏠</div>
+                      <div>
+                        <h3 className="text-base sm:text-lg font-bold text-slate-900 font-heading">Portal Console Dashboard</h3>
+                        <p className="text-xs text-slate-500 mt-1">
+                          Welcome back, <strong>{employeeData?.name}</strong>! Verified clearance role: <strong>{employeeData?.role}</strong>.
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Stats Widget Row (Interactive Grid) */}
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+                      {[
+                        { title: 'Active Tasks', value: tasks.filter(t => t.status !== 'done').length, icon: 'codicon-checklist', color: 'text-brand-purple' },
+                        { title: 'Weekly Worktime', value: calculateWeeklyHours(), icon: 'codicon-watch', color: 'text-blue-600' },
+                        { title: 'Leave Balance', value: calculateLeaveBalance(), icon: 'codicon-calendar', color: 'text-green-600' }
+                      ].map((card, i) => (
+                        <div key={i} className="clean-panel p-6 rounded-2xl relative overflow-hidden bg-white shadow-sm hover:shadow-md transition duration-200">
+                          <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest font-heading">{card.title}</div>
+                          <div className="text-2xl font-black text-slate-950 mt-1.5">{card.value}</div>
+                          <div className={`absolute right-4 top-4 ${card.color} opacity-20 text-2xl`}><span className={`codicon ${card.icon}`}></span></div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Visual Analytics Chart Widget + Activities log */}
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                      
+                      {/* Interactive Weekly Hours SVG Chart */}
+                      <div className="lg:col-span-2 clean-panel p-6 rounded-2xl flex flex-col justify-between bg-white shadow-sm">
+                        <div className="flex justify-between items-center mb-6 border-b border-brand-border pb-3">
+                          <span className="text-xs font-bold text-slate-800 uppercase tracking-wider font-heading">Weekly Work Hours Analytics</span>
+                          <span className="text-[10px] bg-green-500/10 text-green-600 border border-green-500/20 px-2 py-0.5 rounded-full font-bold shrink-0">On Track</span>
+                        </div>
+                        <div className="h-44 w-full flex items-end justify-between px-2 pb-2 select-none">
+                          {[
+                            { day: 'Mon', hrs: 8.5 },
+                            { day: 'Tue', hrs: 9.0 },
+                            { day: 'Wed', hrs: 8.0 },
+                            { day: 'Thu', hrs: 8.5 },
+                            { day: 'Fri', hrs: 4.5 },
+                            { day: 'Sat', hrs: 0.0 }
+                          ].map((item, index) => {
+                            const barHeight = (item.hrs / 10) * 100; // scaling to max 10hrs
+                            return (
+                              <div key={index} className="flex flex-col items-center gap-1.5 group cursor-pointer">
+                                <span className="text-[9px] text-slate-500 opacity-0 group-hover:opacity-100 transition font-mono">{item.hrs}h</span>
+                                <div
+                                  className="w-6 sm:w-10 bg-slate-100 group-hover:bg-brand-purple transition-all duration-200 rounded-t"
+                                  style={{ height: `${barHeight}px` }}
+                                ></div>
+                                <span className="text-[10px] font-bold text-slate-400">{item.day}</span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Activities Logs Feed */}
+                      <div className="lg:col-span-1 clean-panel p-6 rounded-2xl flex flex-col min-h-0 bg-white shadow-sm">
+                        <span className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-4 border-b border-brand-border pb-3 font-heading">My Activity Feed</span>
+                        <div className="flex-1 overflow-y-auto space-y-3 pr-1 max-h-[250px] lg:max-h-none">
+                          {activities.length === 0 ? (
+                            <p className="text-[11px] text-slate-400 italic mt-1">No activities logged in this session.</p>
+                          ) : (
+                            activities.map(act => (
+                              <div key={act.id} className="text-[11px] border-b border-brand-border pb-2.5 last:border-0">
+                                <div className="text-slate-900 font-semibold">{act.text}</div>
+                                <div className="flex justify-between items-center text-[9px] text-slate-400 mt-1 font-mono">
+                                  <span>{act.type}</span>
+                                  <span>{act.time}</span>
+                                </div>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      </div>
+
+                    </div>
+                  </div>
+                )}
+
+                {/* B. Profile View with Dynamic Alignment fixes */}
+                {activeTab === 'profile' && (
+                  <div className="p-4 sm:p-8 max-w-2xl mx-auto">
+                    <div className="clean-panel rounded-2xl overflow-hidden shadow-sm bg-white border border-brand-border">
+                      
+                      {/* Top cover decoration */}
+                      <div className="h-32 bg-slate-50 border-b border-brand-border flex items-center justify-between px-6 select-none">
+                        <span className="text-xs font-bold text-brand-purple uppercase tracking-widest font-heading">Employee Profile</span>
+                      </div>
+                      
+                      <div className="p-6 space-y-6">
+                        
+                        {/* Profile Info block (Flex row - non-overlapping flow layout) */}
+                        <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6 pb-6 border-b border-brand-border">
+                          
+                          {/* Photo display */}
+                          <div className="shrink-0 select-none">
+                            {employeeData?.profilePhoto ? (
+                              <img src={employeeData.profilePhoto} alt="Profile Photo" className="w-24 h-24 rounded-2xl object-cover border border-brand-border shadow-sm" />
+                            ) : (
+                              <div className="w-24 h-24 bg-brand-purple/10 text-brand-purple rounded-2xl flex items-center justify-center text-3xl font-black border border-brand-purple/20 shadow-sm">
+                                {employeeData?.avatar || 'SV'}
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Text details column + upload button */}
+                          <div className="flex-1 text-center sm:text-left space-y-3">
+                            <div>
+                              <h3 className="text-lg sm:text-xl font-bold text-slate-900 font-heading leading-tight">{employeeData?.name || 'Employee Details'}</h3>
+                              <p className="text-xs text-brand-purple font-mono uppercase mt-1 font-bold tracking-wide">{employeeData?.role || 'Staff Member'}</p>
+                            </div>
+                            
+                            {/* Action Buttons: Photo Upload + Edit Details */}
+                            <div className="pt-1.5 flex flex-wrap gap-2 items-center justify-center sm:justify-start">
+                              <label className="inline-flex items-center gap-1.5 bg-brand-purple hover:bg-brand-purple/90 text-white text-[10px] font-bold py-2 px-4 rounded-lg cursor-pointer transition shadow-sm select-none">
+                                <i className="fa-solid fa-camera"></i>Upload Photo
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  onChange={handlePhotoUpload}
+                                  className="hidden"
+                                />
+                              </label>
+                              <button
+                                type="button"
+                                onClick={openEditProfileModal}
+                                className="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 text-[10px] font-bold py-2 px-4 rounded-lg cursor-pointer transition shadow-sm select-none"
+                              >
+                                <i className="fa-solid fa-pen-to-square"></i>Edit Details
+                              </button>
+                            </div>
+                          </div>
+
+                        </div>
+
+                        {/* Details grid list */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs text-slate-600">
+                          <div>
+                            <span className="block text-[10px] text-slate-400 uppercase font-bold tracking-wider mb-1">Corporate Email</span>
+                            <span className="text-slate-950 font-semibold font-mono text-sm">{employeeData?.email || 'N/A'}</span>
+                          </div>
+                          <div>
+                            <span className="block text-[10px] text-slate-400 uppercase font-bold tracking-wider mb-1">Employee ID</span>
+                            <span className="text-slate-950 font-mono font-bold text-sm">{currentUser}</span>
+                          </div>
+                          <div>
+                            <span className="block text-[10px] text-slate-400 uppercase font-bold tracking-wider mb-1">Date Joined</span>
+                            <span className="text-slate-950 font-semibold text-sm">{employeeData?.joinDate || 'N/A'}</span>
+                          </div>
+                          <div>
+                            <span className="block text-[10px] text-slate-400 uppercase font-bold tracking-wider mb-1">System Status</span>
+                            <span className="text-green-600 font-bold text-sm">Authorized Employee</span>
+                          </div>
+                        </div>
+
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* C. Tasks View (Kanban Board - Mobile Responsive Scroll) */}
+                {activeTab === 'tasks' && (
+                  <div className="p-3 sm:p-6 lg:p-8 h-full flex flex-col min-h-0">
+                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-4 shrink-0 select-none">
+                      <div>
+                        <h3 className="text-base sm:text-lg font-bold text-slate-900 font-heading">Project Tasks Panel</h3>
+                        <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">Review, monitor, and coordinate your corporate task cards.</p>
+                      </div>
+                      <button
+                        onClick={() => setShowTaskModal(true)}
+                        className="w-full sm:w-auto bg-brand-purple hover:bg-brand-purple/95 text-white text-xs font-bold py-2.5 px-4 rounded-lg shadow-sm transition animate-fade-in text-center"
+                      >
+                        + Create Task Card
+                      </button>
+                    </div>
+
+                    {/* Mobile Kanban Column Filter Switcher */}
+                    <div className="flex md:hidden bg-slate-100 p-1 rounded-xl gap-1 mb-4 shrink-0 overflow-x-auto no-scrollbar">
+                      {[
+                        { id: 'all', label: `All (${tasks.length})` },
+                        { id: 'todo', label: `To Do (${tasks.filter(t => t.status === 'todo').length})` },
+                        { id: 'progress', label: `In Progress (${tasks.filter(t => t.status === 'progress').length})` },
+                        { id: 'done', label: `Done (${tasks.filter(t => t.status === 'done').length})` }
+                      ].map(pill => (
+                        <button
+                          key={pill.id}
+                          onClick={() => setTaskFilterStatus(pill.id)}
+                          className={`flex-1 py-1.5 px-2 text-[11px] font-bold rounded-lg transition text-center whitespace-nowrap ${
+                            taskFilterStatus === pill.id
+                              ? 'bg-white text-brand-purple shadow-sm'
+                              : 'text-slate-500 hover:text-slate-800'
+                          }`}
+                        >
+                          {pill.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="flex-1 grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 overflow-y-auto md:overflow-hidden min-h-0 select-none text-xs pb-16 md:pb-0">
+                      
+                      {/* Column 1: TODO */}
+                      <div className={`bg-white border border-brand-border rounded-xl flex flex-col overflow-hidden shadow-sm ${(taskFilterStatus === 'all' || taskFilterStatus === 'todo') ? 'flex' : 'hidden md:flex'}`}>
+                        <div className="p-3 border-b border-brand-border flex justify-between items-center bg-slate-50/50 shrink-0">
+                          <span className="font-bold uppercase text-red-500">To Do</span>
+                          <span className="bg-red-500/10 text-red-600 px-2 py-0.5 rounded-full font-mono font-bold">
+                            {tasks.filter(t => t.status === 'todo').length}
+                          </span>
+                        </div>
+                        <div className="flex-1 overflow-y-auto p-3 space-y-3">
+                          {tasks.filter(t => t.status === 'todo').map(task => (
+                            <div
+                              key={task.id}
+                              onClick={() => { setSelectedTask(task); setTaskProgressVal(task.progress || 0); }}
+                              className="bg-white border border-slate-200 p-4 rounded-lg space-y-2 border-l-4 border-l-red-500 hover:shadow cursor-pointer transition"
+                            >
+                              <h4 className="font-bold text-slate-900 leading-snug">{task.title}</h4>
+                              <p className="text-[11px] text-slate-500 leading-normal line-clamp-2">{task.desc}</p>
+                              
+                              <div className="pt-2 space-y-1">
+                                <div className="bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                                  <div className="bg-brand-purple h-full" style={{ width: `${task.progress || 0}%` }}></div>
+                                </div>
+                                <div className="flex justify-between text-[9px] text-slate-400 font-mono">
+                                  <span>Progress: {task.progress || 0}%</span>
+                                  <span>{task.uploadedFiles?.length || 0} Files</span>
+                                </div>
+                              </div>
+
+                              <div className="flex justify-between items-center pt-2">
+                                <span className={`text-[9px] uppercase font-bold py-0.5 px-2 rounded ${
+                                  task.priority === 'high' ? 'bg-red-500/10 text-red-600' : task.priority === 'medium' ? 'bg-yellow-500/10 text-yellow-600' : 'bg-green-500/10 text-green-600'
+                                }`}>
+                                  {task.priority}
+                                </span>
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); handleUpdateTaskStatus(task.id, 'progress'); }}
+                                  className="text-[10px] text-brand-purple hover:underline font-bold"
+                                >
+                                  Start &rarr;
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Column 2: PROGRESS */}
+                      <div className={`bg-white border border-brand-border rounded-xl flex flex-col overflow-hidden shadow-sm ${(taskFilterStatus === 'all' || taskFilterStatus === 'progress') ? 'flex' : 'hidden md:flex'}`}>
+                        <div className="p-3 border-b border-brand-border flex justify-between items-center bg-slate-50/50 shrink-0">
+                          <span className="font-bold uppercase text-yellow-600">In Progress</span>
+                          <span className="bg-yellow-500/10 text-yellow-600 px-2 py-0.5 rounded-full font-mono font-bold">
+                            {tasks.filter(t => t.status === 'progress').length}
+                          </span>
+                        </div>
+                        <div className="flex-1 overflow-y-auto p-3 space-y-3">
+                          {tasks.filter(t => t.status === 'progress').map(task => (
+                            <div
+                              key={task.id}
+                              onClick={() => { setSelectedTask(task); setTaskProgressVal(task.progress || 0); }}
+                              className="bg-white border border-slate-200 p-4 rounded-lg space-y-2 border-l-4 border-l-yellow-500 hover:shadow cursor-pointer transition"
+                            >
+                              <h4 className="font-bold text-slate-900 leading-snug">{task.title}</h4>
+                              <p className="text-[11px] text-slate-500 leading-normal line-clamp-2">{task.desc}</p>
+                              
+                              <div className="pt-2 space-y-1">
+                                <div className="bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                                  <div className="bg-brand-purple h-full" style={{ width: `${task.progress || 0}%` }}></div>
+                                </div>
+                                <div className="flex justify-between text-[9px] text-slate-400 font-mono">
+                                  <span>Progress: {task.progress || 0}%</span>
+                                  <span>{task.uploadedFiles?.length || 0} Files</span>
+                                </div>
+                              </div>
+
+                              <div className="flex justify-between items-center pt-2">
+                                <span className={`text-[9px] uppercase font-bold py-0.5 px-2 rounded ${
+                                  task.priority === 'high' ? 'bg-red-500/10 text-red-600' : task.priority === 'medium' ? 'bg-yellow-500/10 text-yellow-600' : 'bg-green-500/10 text-green-600'
+                                }`}>
+                                  {task.priority}
+                                </span>
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); handleUpdateTaskStatus(task.id, 'done'); }}
+                                  className="text-[10px] text-green-600 hover:underline font-bold"
+                                >
+                                  Complete &rarr;
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Column 3: DONE */}
+                      <div className={`bg-white border border-brand-border rounded-xl flex flex-col overflow-hidden shadow-sm ${(taskFilterStatus === 'all' || taskFilterStatus === 'done') ? 'flex' : 'hidden md:flex'}`}>
+                        <div className="p-3 border-b border-brand-border flex justify-between items-center bg-slate-50/50 shrink-0">
+                          <span className="font-bold uppercase text-green-600">Completed</span>
+                          <span className="bg-green-500/10 text-green-600 px-2 py-0.5 rounded-full font-mono font-bold">
+                            {tasks.filter(t => t.status === 'done').length}
+                          </span>
+                        </div>
+                        <div className="flex-1 overflow-y-auto p-3 space-y-3">
+                          {tasks.filter(t => t.status === 'done').map(task => (
+                            <div
+                              key={task.id}
+                              onClick={() => { setSelectedTask(task); setTaskProgressVal(task.progress || 0); }}
+                              className="bg-white border border-slate-200 p-4 rounded-lg space-y-2 border-l-4 border-l-green-500 opacity-60 hover:shadow cursor-pointer transition"
+                            >
+                              <h4 className="font-bold text-slate-900 line-through leading-snug">{task.title}</h4>
+                              <p className="text-[11px] text-slate-500 leading-normal line-clamp-2">{task.desc}</p>
+                              
+                              <div className="pt-2 space-y-1">
+                                <div className="bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                                  <div className="bg-brand-purple h-full" style={{ width: `${task.progress || 0}%` }}></div>
+                                </div>
+                                <div className="flex justify-between text-[9px] text-slate-400 font-mono">
+                                  <span>Progress: {task.progress || 0}%</span>
+                                  <span>{task.uploadedFiles?.length || 0} Files</span>
+                                </div>
+                              </div>
+
+                              <div className="flex justify-between items-center pt-2">
+                                <span className={`text-[9px] uppercase font-bold py-0.5 px-2 rounded ${
+                                  task.priority === 'high' ? 'bg-red-500/10 text-red-600' : task.priority === 'medium' ? 'bg-yellow-500/10 text-yellow-600' : 'bg-green-500/10 text-green-600'
+                                }`}>
+                                  {task.priority}
+                                </span>
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); handleUpdateTaskStatus(task.id, 'todo'); }}
+                                  className="text-[10px] text-slate-400 hover:underline font-bold"
+                                >
+                                  Reopen
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                    </div>
+                  </div>
+                )}
+
+                {/* D. Attendance punch card view (Fully working and real-time) */}
+                {activeTab === 'attendance' && (
+                  <div className="p-4 sm:p-6 space-y-6 pb-16 md:pb-6">
+                    
+                    {/* Top Row: Clock & Punch Controls + Shift Schedule Policy */}
+                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                      
+                      {/* Punch Controls */}
+                      <div className="lg:col-span-1 clean-panel p-6 rounded-2xl text-center space-y-5 select-none bg-white shadow-sm flex flex-col justify-between">
+                        <div>
+                          <div className="text-[10px] font-bold text-slate-400 uppercase tracking-widest font-heading mb-1">Attendance Clock</div>
+                          <div className="text-3xl font-black text-brand-purple font-mono tracking-wider mb-2">{timeClock}</div>
+                          
+                          {/* Live Shift/Break Session Indicator */}
+                          {(() => {
+                            const info = getActiveShiftSessionInfo();
+                            if (info.type === 'break') {
+                              return (
+                                <div className="bg-amber-500/10 border border-amber-500/20 text-amber-600 rounded-lg p-2.5 text-xs font-bold flex items-center justify-center gap-2">
+                                  <i className="fa-solid fa-mug-hot text-amber-500 animate-bounce"></i>
+                                  <span>{info.name} ({info.timing})</span>
+                                </div>
+                              );
+                            }
+                            return (
+                              <div className="bg-purple-500/10 border border-purple-500/20 text-brand-purple rounded-lg p-2 text-xs font-semibold flex items-center justify-center gap-1.5">
+                                <i className="fa-solid fa-clock"></i>
+                                <span>Active: {info.name}</span>
+                              </div>
+                            );
+                          })()}
+                        </div>
+                        
+                        <div className="border-t border-brand-border pt-4 space-y-3">
+                          {activePunchRecord ? (
+                            <div>
+                              <div className="text-xs text-green-600 font-bold mb-3 flex items-center justify-center gap-1.5 font-mono bg-green-500/10 border border-green-500/20 py-2 rounded-lg">
+                                <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                                <span>PUNCH ACTIVE ({activePunchRecord.session || 'Session'} • In: {activePunchRecord.punchIn})</span>
+                              </div>
+                              <button
+                                onClick={handlePunchOut}
+                                className="w-full bg-red-600 hover:bg-red-700 py-3 rounded-lg text-white font-bold text-xs tracking-wide shadow transition flex items-center justify-center gap-2"
+                              >
+                                <i className="fa-solid fa-right-from-bracket"></i>
+                                Punch Out
+                              </button>
+                            </div>
+                          ) : (
+                            <div>
+                              {(() => {
+                                const info = getActiveShiftSessionInfo();
+                                if (!info.canPunchIn) {
+                                  return (
+                                    <>
+                                      <div className="text-xs text-amber-700 font-bold mb-3 bg-amber-50 py-2.5 px-3 rounded-lg border border-amber-200 flex items-center justify-center gap-2">
+                                        <i className="fa-solid fa-lock text-amber-500"></i>
+                                        <span>Punch In Locked ({info.name})</span>
+                                      </div>
+                                      <button
+                                        onClick={() => handlePunchIn()}
+                                        className="w-full bg-slate-200 border border-slate-300 py-3 rounded-lg text-slate-500 font-bold text-xs tracking-wide shadow-sm flex items-center justify-center gap-2 cursor-pointer hover:bg-slate-300/80 transition"
+                                      >
+                                        <i className="fa-solid fa-lock"></i>
+                                        Punch In (Restricted)
+                                      </button>
+                                    </>
+                                  );
+                                }
+                                return (
+                                  <>
+                                    <div className="text-xs text-emerald-700 font-bold mb-3 bg-emerald-50 py-2.5 px-3 rounded-lg border border-emerald-200 flex items-center justify-center gap-2">
+                                      <i className="fa-solid fa-circle-check text-emerald-500"></i>
+                                      <span>Session Active • Ready for Punch In</span>
+                                    </div>
+                                    <button
+                                      onClick={() => handlePunchIn()}
+                                      className="w-full bg-brand-purple hover:bg-brand-purple/95 py-3 rounded-lg text-white font-bold text-xs tracking-wide transition shadow flex items-center justify-center gap-2"
+                                    >
+                                      <i className="fa-solid fa-right-to-bracket"></i>
+                                      Punch In ({info.name.split(' (')[0]})
+                                    </button>
+                                  </>
+                                );
+                              })()}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Official Shift Schedule & Break Timings Card */}
+                      <div className="lg:col-span-2 clean-panel p-6 rounded-2xl select-none bg-white shadow-sm flex flex-col justify-between">
+                        <div className="flex justify-between items-center mb-4">
+                          <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider font-heading flex items-center gap-2">
+                            <i className="fa-solid fa-business-time text-brand-purple"></i>
+                            Official Shift Schedule &amp; Break Timings
+                          </h3>
+                          <span className="text-[10px] font-bold bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full border border-slate-200">
+                            Daily Shift Rules
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          {/* Session 1 */}
+                          <div className="border border-slate-100 bg-slate-50/50 p-3 rounded-xl flex items-center justify-between">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-brand-purple flex items-center justify-center font-bold text-xs">S1</div>
+                              <div>
+                                <h4 className="text-xs font-bold text-slate-800">Session 1 (Morning)</h4>
+                                <p className="text-[11px] text-slate-500 font-mono">In: 10:00 AM ➔ Out: 11:15 AM</p>
+                              </div>
+                            </div>
+                            <span className="text-[10px] bg-emerald-500/10 text-emerald-600 font-bold px-2 py-0.5 rounded">1h 15m</span>
+                          </div>
+
+                          {/* Tea Break 1 */}
+                          <div className="border border-amber-200/60 bg-amber-50/40 p-3 rounded-xl flex items-center justify-between">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-600 flex items-center justify-center font-bold text-xs"><i className="fa-solid fa-mug-hot"></i></div>
+                              <div>
+                                <h4 className="text-xs font-bold text-amber-800">Tea Break 1</h4>
+                                <p className="text-[11px] text-amber-600 font-mono">11:16 AM – 11:30 AM</p>
+                              </div>
+                            </div>
+                            <span className="text-[10px] bg-amber-500/10 text-amber-700 font-bold px-2 py-0.5 rounded">15 mins</span>
+                          </div>
+
+                          {/* Session 2 */}
+                          <div className="border border-slate-100 bg-slate-50/50 p-3 rounded-xl flex items-center justify-between">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-brand-purple flex items-center justify-center font-bold text-xs">S2</div>
+                              <div>
+                                <h4 className="text-xs font-bold text-slate-800">Session 2 (Mid-Morning)</h4>
+                                <p className="text-[11px] text-slate-500 font-mono">In: 11:31 AM ➔ Out: 01:00 PM</p>
+                              </div>
+                            </div>
+                            <span className="text-[10px] bg-emerald-500/10 text-emerald-600 font-bold px-2 py-0.5 rounded">1h 29m</span>
+                          </div>
+
+                          {/* Lunch Break */}
+                          <div className="border border-amber-200/60 bg-amber-50/40 p-3 rounded-xl flex items-center justify-between">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-600 flex items-center justify-center font-bold text-xs"><i className="fa-solid fa-utensils"></i></div>
+                              <div>
+                                <h4 className="text-xs font-bold text-amber-800">Lunch Break</h4>
+                                <p className="text-[11px] text-amber-600 font-mono">01:01 PM – 02:15 PM</p>
+                              </div>
+                            </div>
+                            <span className="text-[10px] bg-amber-500/10 text-amber-700 font-bold px-2 py-0.5 rounded">1h 14m</span>
+                          </div>
+
+                          {/* Session 3 */}
+                          <div className="border border-slate-100 bg-slate-50/50 p-3 rounded-xl flex items-center justify-between">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-brand-purple flex items-center justify-center font-bold text-xs">S3</div>
+                              <div>
+                                <h4 className="text-xs font-bold text-slate-800">Session 3 (Afternoon)</h4>
+                                <p className="text-[11px] text-slate-500 font-mono">In: 02:16 PM ➔ Out: 03:30 PM</p>
+                              </div>
+                            </div>
+                            <span className="text-[10px] bg-emerald-500/10 text-emerald-600 font-bold px-2 py-0.5 rounded">1h 14m</span>
+                          </div>
+
+                          {/* Tea Break 2 */}
+                          <div className="border border-amber-200/60 bg-amber-50/40 p-3 rounded-xl flex items-center justify-between">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-600 flex items-center justify-center font-bold text-xs"><i className="fa-solid fa-coffee"></i></div>
+                              <div>
+                                <h4 className="text-xs font-bold text-amber-800">Tea Break 2</h4>
+                                <p className="text-[11px] text-amber-600 font-mono">03:31 PM – 03:45 PM</p>
+                              </div>
+                            </div>
+                            <span className="text-[10px] bg-amber-500/10 text-amber-700 font-bold px-2 py-0.5 rounded">15 mins</span>
+                          </div>
+
+                          {/* Session 4 */}
+                          <div className="border border-slate-100 bg-slate-50/50 p-3 rounded-xl flex items-center justify-between md:col-span-2">
+                            <div className="flex items-center gap-2.5">
+                              <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-brand-purple flex items-center justify-center font-bold text-xs">S4</div>
+                              <div>
+                                <h4 className="text-xs font-bold text-slate-800">Session 4 (Late Afternoon)</h4>
+                                <p className="text-[11px] text-slate-500 font-mono">In: 03:46 PM ➔ Out: 05:00 PM</p>
+                              </div>
+                            </div>
+                            <span className="text-[10px] bg-emerald-500/10 text-emerald-600 font-bold px-2 py-0.5 rounded">1h 14m</span>
+                          </div>
+                        </div>
+                      </div>
+
+                    </div>
+
+                    {/* History logs Table */}
+                    <div className="clean-panel p-6 rounded-2xl select-none bg-white shadow-sm">
+                      <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-4 font-heading">Punch Logs &amp; Session History</h3>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-xs text-left">
+                          <thead>
+                            <tr className="border-b border-brand-border text-slate-400 font-heading">
+                              <th className="py-2.5">Date</th>
+                              <th className="py-2.5">Shift / Session</th>
+                              <th className="py-2.5">Punch In</th>
+                              <th className="py-2.5">Punch Out</th>
+                              <th className="py-2.5">Duration</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-brand-border font-mono text-slate-700">
+                            {attendance.map(log => (
+                              <tr key={log.id} className="hover:bg-slate-50 transition duration-150">
+                                <td className="py-2.5 font-bold text-slate-900">{log.date}</td>
+                                <td className="py-2.5 font-semibold text-brand-purple">{log.session || 'General Shift'}</td>
+                                <td className="py-2.5 text-green-600">{log.punchIn || 'N/A'}</td>
+                                <td className="py-2.5 text-red-600">{log.punchOut || '--:--'}</td>
+                                <td className="py-2.5 text-slate-900 font-semibold">{log.duration || 'Active Session'}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                  </div>
+                )}
+
+
+                {/* E. Video Meeting Scheduler Tab */}
+                {activeTab === 'meetings' && (
+                  <div className="p-4 sm:p-8 grid grid-cols-1 lg:grid-cols-3 gap-6 animate-fade-in text-xs pb-16 md:pb-8">
+                    
+                    {/* Schedule a Call Panel */}
+                    <div className="lg:col-span-1 clean-panel p-6 bg-white rounded-2xl shadow-sm space-y-4">
+                      <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider font-heading">Schedule Video Meeting</h3>
+                      <form onSubmit={handleScheduleMeeting} className="space-y-4 select-none">
+                        <div>
+                          <label className="block text-[10px] text-slate-400 uppercase font-bold tracking-wider mb-1.5">Meeting Topic</label>
+                          <input
+                            type="text"
+                            required
+                            placeholder="e.g. Project Alignment Call"
+                            className="w-full bg-slate-50 border border-brand-border rounded-lg py-2 px-3 text-slate-900 outline-none focus:border-brand-purple transition"
+                            value={meetTopic}
+                            onChange={e => setMeetTopic(e.target.value)}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[10px] text-slate-400 uppercase font-bold tracking-wider mb-1.5">Date & Time</label>
+                          <input
+                            type="datetime-local"
+                            required
+                            className="w-full bg-slate-50 border border-brand-border rounded-lg py-2 px-3 text-slate-900 outline-none focus:border-brand-purple transition"
+                            value={meetTime}
+                            onChange={e => setMeetTime(e.target.value)}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[10px] text-slate-400 uppercase font-bold tracking-wider mb-1.5">Meet or Zoom Link URL</label>
+                          <input
+                            type="url"
+                            required
+                            placeholder="https://meet.google.com/..."
+                            className="w-full bg-slate-50 border border-brand-border rounded-lg py-2 px-3 text-slate-900 outline-none focus:border-brand-purple transition"
+                            value={meetUrl}
+                            onChange={e => setMeetUrl(e.target.value)}
+                          />
+                        </div>
+
+                        <button type="submit" className="w-full bg-brand-purple hover:bg-brand-purple/95 py-2.5 rounded-lg text-white font-bold tracking-wider uppercase transition">
+                          Create Call Link
+                        </button>
+                      </form>
+                    </div>
+
+                    {/* Upcoming Meetings Deck */}
+                    <div className="lg:col-span-2 clean-panel p-6 bg-white rounded-2xl shadow-sm space-y-4">
+                      <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider font-heading border-b border-brand-border pb-2.5">Scheduled Video Calls</h3>
+                      
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 overflow-y-auto max-h-[300px] lg:max-h-[480px] pr-1">
+                        {meetings.length === 0 ? (
+                          <p className="text-slate-400 italic">No scheduled video meetings found.</p>
+                        ) : (
+                          meetings.map(meet => {
+                            const isToday = meet.time.includes(new Date().toISOString().split('T')[0]);
+                            return (
+                              <div key={meet.id} className="border border-brand-border rounded-xl p-4.5 space-y-3 bg-brand-bg relative hover:shadow transition">
+                                {isToday && (
+                                  <span className="absolute top-3 right-3 bg-green-500/10 text-green-600 border border-green-500/20 py-0.5 px-2 rounded-full text-[9px] font-bold animate-pulse font-mono uppercase">
+                                    Today
+                                  </span>
+                                )}
+                                <div>
+                                  <h4 className="text-slate-900 font-bold text-sm leading-snug truncate max-w-[80%]">{meet.title}</h4>
+                                  <p className="text-[10px] text-slate-400 font-mono mt-1">{meet.time}</p>
+                                </div>
+                                <div className="text-[10px] text-slate-500 flex justify-between items-center border-t border-brand-border/60 pt-2.5">
+                                  <span>Host: <strong>{meet.host}</strong></span>
+                                  <a
+                                    href={meet.url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="bg-brand-purple text-white py-1 px-3.5 rounded-lg text-[9px] font-bold uppercase transition hover:bg-brand-purple/90"
+                                  >
+                                    Join Call
+                                  </a>
+                                </div>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    </div>
+
+                  </div>
+                )}
+
+
+                {/* Clients Panel */}
+                {activeTab === 'clients' && (
+                  <div className="p-4 sm:p-8 flex flex-col h-full overflow-y-auto pb-16 md:pb-8 animate-fade-in text-xs">
+                    <div className="flex justify-between items-center mb-6">
+                      <div>
+                        <h2 className="text-lg font-bold text-slate-800 font-heading">Assigned Projects & Clients</h2>
+                        <p className="text-slate-400">Manage progress and log deliverables for your assigned clients.</p>
+                      </div>
+                    </div>
+
+                    {assignedClients.length === 0 ? (
+                      <div className="clean-panel p-12 text-center bg-white rounded-2xl shadow-sm w-full">
+                        <span className="codicon codicon-organization text-4xl text-slate-300 mb-3 block"></span>
+                        <h4 className="text-slate-600 font-bold mb-1">No Clients Assigned</h4>
+                        <p className="text-slate-400 max-w-sm mx-auto">You have not been assigned to any client projects yet. Contact the system administrator for assignments.</p>
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start w-full">
+                        {/* Clients list (left 1 column on XL) */}
+                        <div className="xl:col-span-1 space-y-4">
+                          <span className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest font-heading">Select Client</span>
+                          {assignedClients.map(client => (
+                            <button
+                              key={client.id}
+                              onClick={() => {
+                                setSelectedClient(client);
+                                setClientProgressVal(client.progress || 0);
+                                setClientStatusVal(client.status || 'Planning');
+                                setClientNoteVal('');
+                                setClientImageBase64('');
+                              }}
+                              className={`w-full text-left p-5 rounded-2xl border transition duration-150 flex flex-col space-y-3 ${
+                                selectedClient?.id === client.id
+                                  ? 'bg-white border-brand-purple shadow-sm ring-1 ring-brand-purple/20'
+                                  : 'bg-white hover:bg-slate-50 border-brand-border'
+                              }`}
+                            >
+                              <div className="flex justify-between items-start">
+                                <div>
+                                  <h4 className="font-bold text-slate-800 font-heading text-sm">{client.name}</h4>
+                                  <span className="text-[10px] text-slate-400 font-mono">{client.company}</span>
+                                </div>
+                                <span className="bg-brand-purple/10 text-brand-purple text-[10px] font-bold px-2 py-0.5 rounded-full capitalize">
+                                  {client.status || 'Planning'}
+                                </span>
+                              </div>
+                              
+                              <div>
+                                <h5 className="font-bold text-slate-700 text-xs truncate">{client.projectTitle}</h5>
+                              </div>
+
+                              <div className="space-y-1">
+                                <div className="flex justify-between text-[10px] font-semibold text-slate-500">
+                                  <span>Completion</span>
+                                  <span>{client.progress || 0}%</span>
+                                </div>
+                                <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                                  <div
+                                    className="bg-brand-purple h-full transition-all duration-300"
+                                    style={{ width: `${client.progress || 0}%` }}
+                                  ></div>
+                                </div>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+
+                        {/* Selected Client Workspace (right 2 columns on XL) */}
+                        <div className="xl:col-span-2">
+                          {selectedClient ? (
+                            <div className="space-y-6">
+                              {/* Client project details and update action */}
+                              <div className="clean-panel p-6 bg-white rounded-2xl shadow-sm border border-brand-border flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                                <div className="space-y-1">
+                                  <span className="text-[9px] font-bold text-brand-purple uppercase tracking-widest font-heading">Active Workspace</span>
+                                  <h3 className="text-base font-bold text-slate-800 font-heading">{selectedClient.projectTitle}</h3>
+                                  <p className="text-slate-500">{selectedClient.projectDesc}</p>
+                                  <div className="flex gap-4 pt-1 text-[10px] text-slate-400">
+                                    <span><strong>Client:</strong> {selectedClient.name} ({selectedClient.email})</span>
+                                    <span><strong>Company:</strong> {selectedClient.company}</span>
+                                  </div>
+                                </div>
+                                <button
+                                  onClick={() => setShowClientUpdateModal(true)}
+                                  className="bg-brand-purple hover:bg-brand-purpleLight text-white px-4 py-2 rounded-xl font-bold flex items-center gap-1.5 shadow-sm transition duration-150 whitespace-nowrap"
+                                >
+                                  <span className="codicon codicon-cloud-upload"></span>
+                                  Log Progress Update
+                                </button>
+                              </div>
+
+                              {/* Progress Log Timeline */}
+                              <div className="clean-panel p-6 bg-white rounded-2xl shadow-sm border border-brand-border space-y-4">
+                                <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider font-heading">Progress Log Timeline</h3>
+                                
+                                {(!selectedClient.updates || selectedClient.updates.length === 0) ? (
+                                  <p className="text-slate-400 italic py-4">No progress updates logged for this client yet.</p>
+                                ) : (
+                                  <div className="relative border-l-2 border-slate-100 pl-5 ml-2.5 space-y-6 pt-2">
+                                    {selectedClient.updates.map((update, index) => (
+                                      <div key={index} className="relative space-y-2">
+                                        {/* Dot */}
+                                        <div className="absolute -left-[27px] top-1.5 w-3.5 h-3.5 bg-white border-2 border-brand-purple rounded-full flex items-center justify-center">
+                                          <div className="w-1.5 h-1.5 bg-brand-purple rounded-full"></div>
+                                        </div>
+                                        
+                                        <div className="flex items-center justify-between">
+                                          <div className="flex items-center gap-2">
+                                            <span className="text-slate-800 font-bold text-xs capitalize bg-slate-100 px-2 py-0.5 rounded-md">{update.status}</span>
+                                            <span className="text-[10px] text-slate-400 font-semibold">{update.date}</span>
+                                          </div>
+                                          <span className="text-slate-900 font-bold text-xs">{update.progress}% Completed</span>
+                                        </div>
+
+                                        <p className="text-slate-600 leading-relaxed font-sans">{update.note}</p>
+
+                                        {update.image && (
+                                          <div className="mt-3 max-w-sm rounded-lg overflow-hidden border border-brand-border shadow-sm">
+                                            <img src={update.image} alt="Progress Deliverable" className="w-full h-auto object-cover max-h-48" />
+                                          </div>
+                                        )}
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="clean-panel p-12 text-center bg-white rounded-2xl shadow-sm border border-brand-border">
+                              <span className="codicon codicon-arrow-left text-3xl text-slate-300 mb-3 block"></span>
+                              <h4 className="text-slate-600 font-bold mb-1">Select a Client</h4>
+                              <p className="text-slate-400">Choose a client from the left pane to view progress logs, files, and perform updates.</p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Progress Update Modal */}
+                    {showClientUpdateModal && selectedClient && (
+                      <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+                        <div className="bg-white rounded-2xl w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4 shadow-xl border border-brand-border animate-scale-in select-none text-xs">
+                          <div className="flex justify-between items-center border-b border-brand-border pb-3">
+                            <h3 className="text-sm font-bold text-slate-800 font-heading">Log Client Progress Update</h3>
+                            <button
+                              onClick={() => {
+                                setShowClientUpdateModal(false);
+                                setClientNoteVal('');
+                                setClientImageBase64('');
+                              }}
+                              className="text-slate-400 hover:text-slate-600 transition"
+                            >
+                              <span className="codicon codicon-close text-base"></span>
+                            </button>
+                          </div>
+
+                          <form onSubmit={handleUpdateClientProgress} className="space-y-4">
+                            <div>
+                              <label className="block text-[10px] text-slate-400 uppercase font-bold tracking-wider mb-1.5">Project Stage/Phase</label>
+                              <select
+                                className="w-full bg-slate-50 border border-brand-border rounded-lg py-2 px-3 text-slate-900 outline-none focus:border-brand-purple transition font-bold"
+                                value={clientStatusVal}
+                                onChange={e => setClientStatusVal(e.target.value)}
+                              >
+                                <option value="Planning">Planning</option>
+                                <option value="Designing">Designing</option>
+                                <option value="Development">Development</option>
+                                <option value="Testing">Testing</option>
+                                <option value="Review">Review</option>
+                                <option value="Deployment">Deployment</option>
+                                <option value="Completed">Completed</option>
+                              </select>
+                            </div>
+
+                            <div>
+                              <div className="flex justify-between items-center mb-1.5">
+                                <label className="block text-[10px] text-slate-400 uppercase font-bold tracking-wider">Completion Percentage</label>
+                                <span className="text-brand-purple font-bold font-mono">{clientProgressVal}%</span>
+                              </div>
+                              <input
+                                type="range"
+                                min="0"
+                                max="100"
+                                className="w-full h-1.5 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-brand-purple"
+                                value={clientProgressVal}
+                                onChange={e => setClientProgressVal(e.target.value)}
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-[10px] text-slate-400 uppercase font-bold tracking-wider mb-1.5">Update Description / Notes</label>
+                              <textarea
+                                required
+                                rows="3"
+                                placeholder="Describe what has been completed, any issues faced, or next steps..."
+                                className="w-full bg-slate-50 border border-brand-border rounded-lg py-2 px-3 text-slate-900 outline-none focus:border-brand-purple transition font-sans"
+                                value={clientNoteVal}
+                                onChange={e => setClientNoteVal(e.target.value)}
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-[10px] text-slate-400 uppercase font-bold tracking-wider mb-1.5">Attach Deliverable/Screenshot (Optional)</label>
+                              <div className="flex items-center gap-3">
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  id="client-update-image-input"
+                                  className="hidden"
+                                  onChange={handleClientPhotoUpload}
+                                />
+                                <label
+                                  htmlFor="client-update-image-input"
+                                  className="cursor-pointer bg-slate-50 border border-dashed border-brand-border hover:bg-slate-100 py-2 px-4 rounded-lg font-bold text-slate-600 transition flex items-center gap-1.5"
+                                >
+                                  <span className="codicon codicon-file-media"></span>
+                                  Choose Image
+                                </label>
+                                {clientImageBase64 && (
+                                  <span className="text-green-600 font-semibold flex items-center gap-1">
+                                    <span className="codicon codicon-check-all"></span> Image Attached
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            {clientImageBase64 && (
+                              <div className="max-w-[120px] rounded-lg overflow-hidden border border-brand-border">
+                                <img src={clientImageBase64} alt="Preview" className="w-full h-auto" />
+                              </div>
+                            )}
+
+                            <div className="flex gap-3 border-t border-brand-border pt-4">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setShowClientUpdateModal(false);
+                                  setClientNoteVal('');
+                                  setClientImageBase64('');
+                                }}
+                                className="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2 rounded-xl font-bold transition duration-150"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="submit"
+                                className="flex-2 bg-brand-purple hover:bg-brand-purpleLight text-white py-2 rounded-xl font-bold transition duration-150 shadow-sm"
+                              >
+                                Submit Update
+                              </button>
+                            </div>
+                          </form>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* F. Leaves View */}
+                {activeTab === 'leaves' && (
+                  <div className="p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-3 gap-6 animate-fade-in pb-16 md:pb-6">
+                    
+                    {/* Leave Request form */}
+                    <div className="lg:col-span-1 clean-panel p-6 rounded-2xl bg-white shadow-sm">
+                      <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-4 font-heading">Apply for Leave</h3>
+                      <form onSubmit={handleApplyLeave} className="space-y-4 select-none text-xs">
+                        <div>
+                          <label className="block text-[10px] text-slate-400 uppercase font-bold tracking-wider mb-1.5">Start Date</label>
+                          <input
+                            type="date"
+                            required
+                            className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 px-3 text-slate-900 outline-none focus:border-brand-purple transition"
+                            value={leaveStart}
+                            onChange={e => setLeaveStart(e.target.value)}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[10px] text-slate-400 uppercase font-bold tracking-wider mb-1.5">End Date</label>
+                          <input
+                            type="date"
+                            required
+                            className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 px-3 text-slate-900 outline-none focus:border-brand-purple transition"
+                            value={leaveEnd}
+                            onChange={e => setLeaveEnd(e.target.value)}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[10px] text-slate-400 uppercase font-bold tracking-wider mb-1.5">Leave Type</label>
+                          <select
+                            className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 px-3 text-slate-900 outline-none focus:border-brand-purple transition"
+                            value={leaveType}
+                            onChange={e => setLeaveType(e.target.value)}
+                          >
+                            <option value="Casual Leave">Casual Leave</option>
+                            <option value="Sick Leave">Sick Leave</option>
+                            <option value="Annual Leave">Annual Leave</option>
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-[10px] text-slate-400 uppercase font-bold tracking-wider mb-1.5">Reason Details</label>
+                          <textarea
+                            required
+                            rows="3"
+                            placeholder="State reason details..."
+                            className="w-full bg-slate-50 border border-slate-200 rounded-lg py-2 px-3 text-slate-900 outline-none focus:border-brand-purple transition resize-none"
+                            value={leaveReason}
+                            onChange={e => setLeaveReason(e.target.value)}
+                          />
+                        </div>
+
+                        <button type="submit" className="w-full bg-brand-purple hover:bg-brand-purple/95 py-2.5 rounded-lg text-white font-bold tracking-wider uppercase transition">
+                          Submit Application
+                        </button>
+                      </form>
+                    </div>
+
+                    {/* Leave History logs */}
+                    <div className="lg:col-span-2 clean-panel p-6 rounded-2xl select-none bg-white shadow-sm">
+                      <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wider mb-4 font-heading">Leave Application History</h3>
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-xs text-left">
+                          <thead>
+                            <tr className="border-b border-brand-border text-slate-400 font-heading">
+                              <th className="py-2.5">Type</th>
+                              <th className="py-2.5">Duration</th>
+                              <th className="py-2.5">Reason</th>
+                              <th className="py-2.5">Status</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-brand-border text-slate-700">
+                            {leaves.map(log => (
+                              <tr key={log.id} className="hover:bg-slate-50 transition duration-150">
+                                <td className="py-2.5 font-bold text-slate-900">{log.type}</td>
+                                <td className="py-2.5 text-slate-500">{log.startDate} to {log.endDate}</td>
+                                <td className="py-2.5 text-slate-500 truncate max-w-[160px]">{log.reason}</td>
+                                <td className="py-2.5">
+                                  <span className={`px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase ${
+                                    log.status === 'Approved' ? 'bg-green-500/10 text-green-600 border border-green-500/20' : log.status === 'Rejected' ? 'bg-red-500/10 text-red-600 border border-red-500/20' : 'bg-yellow-500/10 text-yellow-600 border border-yellow-500/20'
+                                  }`}>
+                                    {log.status}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                  </div>
+                )}
+
+                {/* G. QUOTATION GENERATOR TAB */}
+                {activeTab === 'quotation' && (() => {
+                  const fmtQt = (n) => qtCurrency + (Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                  const qtSubtotal = qtItems.reduce((sum, it) => sum + (Number(it.qty) || 0) * (Number(it.price) || 0), 0);
+                  const qtTaxable = Math.max(0, qtSubtotal - (Number(qtDiscount) || 0));
+                  const qtTaxAmt = qtTaxable * ((Number(qtTax) || 0) / 100);
+                  const qtGrandTotal = qtTaxable + qtTaxAmt;
+
+                  return (
+                    <div className="space-y-6 animate-fade-in">
+                      <div className="flex flex-wrap justify-between items-center gap-3">
+                        <div>
+                          <h2 className="text-xl font-extrabold text-brand-navy">Quotation Generator</h2>
+                          <p className="text-xs text-slate-500 mt-0.5">Generate branded quotations with editable company details and download as PDF.</p>
+                        </div>
+                        <div className="flex gap-2">
+                          <button onClick={downloadEmployeeQuotationPDF} className="px-4 py-2 bg-brand-purple text-white text-xs font-bold rounded-lg hover:bg-purple-700 transition shadow-sm">
+                            Download PDF
+                          </button>
+                          <button onClick={printEmployeeQuotation} className="px-4 py-2 bg-white border border-brand-border text-slate-700 text-xs font-semibold rounded-lg hover:bg-slate-50 transition">
+                            Print
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+                        {/* Form Side */}
+                        <div className="xl:col-span-5 bg-white border border-brand-border rounded-2xl p-5 shadow-sm space-y-4">
+                          <div className="bg-purple-50/60 border border-purple-200/70 rounded-xl p-3.5 space-y-3">
+                            <div className="text-[11px] font-bold uppercase tracking-wider text-brand-purple">Company Branding</div>
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">Company Logo</label>
+                              <div className="flex gap-2 items-center">
+                                <input type="file" accept="image/*" onChange={handleQtLogoUpload} className="flex-1 text-xs border border-brand-border rounded-lg p-1.5 bg-white" />
+                                <button type="button" onClick={resetQtLogo} className="px-2.5 py-1.5 text-xs font-semibold border border-brand-border rounded-lg bg-white hover:bg-slate-50">Reset</button>
+                              </div>
+                            </div>
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">Company Name</label>
+                              <input type="text" value={qtCompanyName} onChange={e => setQtCompanyName(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-3 py-2 bg-white" />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">Description / Tagline</label>
+                              <input type="text" value={qtCompanyDesc} onChange={e => setQtCompanyDesc(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-3 py-2 bg-white" />
+                            </div>
+                            <div className="grid grid-cols-2 gap-2">
+                              <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">Email ID</label>
+                                <input type="email" value={qtCompanyEmail} onChange={e => setQtCompanyEmail(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-2.5 py-2 bg-white" />
+                              </div>
+                              <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">Website Name</label>
+                                <input type="text" value={qtCompanyWebsite} onChange={e => setQtCompanyWebsite(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-2.5 py-2 bg-white" />
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">Quotation #</label>
+                              <input type="text" value={qtNumber} onChange={e => setQtNumber(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-3 py-2" />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">Currency</label>
+                              <select value={qtCurrency} onChange={e => setQtCurrency(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-3 py-2 bg-white">
+                                <option value="₹">INR (₹)</option>
+                                <option value="$">USD ($)</option>
+                              </select>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">Issue Date</label>
+                              <input type="date" value={qtDate} onChange={e => setQtDate(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-3 py-2" />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">Valid Until</label>
+                              <input type="date" value={qtValid} onChange={e => setQtValid(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-3 py-2" />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">Client / Company Name</label>
+                            <input type="text" placeholder="e.g., Acme Corp / Rajesh Kumar" value={qtClientName} onChange={e => setQtClientName(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-3 py-2" />
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">Client Email</label>
+                              <input type="email" placeholder="client@company.com" value={qtClientEmail} onChange={e => setQtClientEmail(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-3 py-2" />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">Client Phone</label>
+                              <input type="text" placeholder="+91 98765 43210" value={qtClientPhone} onChange={e => setQtClientPhone(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-3 py-2" />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">Client Address</label>
+                            <input type="text" placeholder="City, State, Country" value={qtClientAddr} onChange={e => setQtClientAddr(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-3 py-2" />
+                          </div>
+
+                          <div>
+                            <div className="flex justify-between items-center mb-2">
+                              <label className="text-xs font-bold text-slate-800">Services / Line Items</label>
+                              <button type="button" onClick={addQtItem} className="text-xs font-semibold text-brand-purple bg-purple-50 border border-purple-200 px-2.5 py-1 rounded-md hover:bg-purple-100">+ Add Item</button>
+                            </div>
+                            <div className="space-y-2">
+                              {qtItems.map((item, idx) => (
+                                <div key={idx} className="grid grid-cols-12 gap-1.5 items-center">
+                                  <input type="text" placeholder="Description" value={item.desc} onChange={e => updateQtItem(idx, 'desc', e.target.value)} className="col-span-6 text-xs border border-brand-border rounded-lg px-2.5 py-1.5" />
+                                  <input type="number" min="1" placeholder="Qty" value={item.qty} onChange={e => updateQtItem(idx, 'qty', e.target.value)} className="col-span-2 text-xs border border-brand-border rounded-lg px-2 py-1.5" />
+                                  <input type="number" min="0" step="0.01" placeholder="Price" value={item.price} onChange={e => updateQtItem(idx, 'price', e.target.value)} className="col-span-3 text-xs border border-brand-border rounded-lg px-2 py-1.5" />
+                                  <button type="button" onClick={() => removeQtItem(idx)} className="col-span-1 text-xs font-bold text-red-600 bg-red-50 border border-red-200 rounded-lg py-1.5 hover:bg-red-100">×</button>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-3">
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">GST / Tax (%)</label>
+                              <input type="number" min="0" max="100" step="0.1" value={qtTax} onChange={e => setQtTax(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-3 py-2" />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">Discount Amount</label>
+                              <input type="number" min="0" step="0.01" value={qtDiscount} onChange={e => setQtDiscount(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-3 py-2" />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">Terms & Notes</label>
+                            <textarea rows="3" value={qtNotes} onChange={e => setQtNotes(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-3 py-2" />
+                          </div>
+                        </div>
+
+                        {/* Live Preview Side */}
+                        <div className="xl:col-span-7 bg-slate-200 p-4 rounded-2xl overflow-x-auto">
+                          <div id="emp-quotation-preview-sheet" style={{ background: '#ffffff', color: '#0f172a', padding: '2rem', borderRadius: '8px', minWidth: '560px', fontFamily: "'Lexend', Arial, sans-serif", boxShadow: '0 10px 30px rgba(15, 23, 42, 0.12)' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #002147', paddingBottom: '1.15rem', marginBottom: '1.25rem' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+                                <img src={qtLogo} alt="Company Logo" style={{ height: '54px', width: 'auto', borderRadius: '8px', objectFit: 'contain' }} />
+                                <div>
+                                  <div style={{ fontSize: '1.02rem', fontWeight: 800, color: '#002147', letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>{qtCompanyName || 'InsightFlux Analytics'}</div>
+                                  <div style={{ fontSize: '0.75rem', color: '#475569', marginTop: '2px' }}>{qtCompanyDesc}</div>
+                                  <div style={{ fontSize: '0.71rem', color: '#64748b', marginTop: '2px' }}>{[qtCompanyEmail, qtCompanyWebsite].filter(Boolean).join('  |  ')}</div>
+                                </div>
+                              </div>
+                              <div style={{ textAlign: 'right' }}>
+                                <div style={{ fontSize: '1.35rem', fontWeight: 800, color: '#6C3BFF', letterSpacing: '0.06em' }}>QUOTATION</div>
+                                <div style={{ fontSize: '0.8rem', color: '#334155', marginTop: '4px' }}><strong>Quote #:</strong> {qtNumber}</div>
+                                <div style={{ fontSize: '0.78rem', color: '#475569' }}><strong>Date:</strong> {qtDate}</div>
+                                <div style={{ fontSize: '0.78rem', color: '#475569' }}><strong>Valid Until:</strong> {qtValid}</div>
+                              </div>
+                            </div>
+
+                            <div style={{ background: '#f8fafc', borderLeft: '4px solid #6C3BFF', padding: '0.85rem 1rem', borderRadius: '6px', marginBottom: '1.25rem' }}>
+                              <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748b', letterSpacing: '0.06em' }}>Quotation Prepared For</div>
+                              <div style={{ fontSize: '1rem', fontWeight: 700, color: '#002147', marginTop: '2px' }}>{qtClientName || 'Client / Company Name'}</div>
+                              {(qtClientEmail || qtClientPhone) && (
+                                <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '2px' }}>{[qtClientEmail, qtClientPhone].filter(Boolean).join('  |  ')}</div>
+                              )}
+                              {qtClientAddr && <div style={{ fontSize: '0.8rem', color: '#475569', marginTop: '2px' }}>{qtClientAddr}</div>}
+                            </div>
+
+                            <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '1.25rem', fontSize: '0.82rem' }}>
+                              <thead>
+                                <tr style={{ background: '#002147', color: '#ffffff' }}>
+                                  <th style={{ padding: '0.6rem 0.7rem', textAlign: 'left', borderRadius: '4px 0 0 0' }}>#</th>
+                                  <th style={{ padding: '0.6rem 0.7rem', textAlign: 'left' }}>Service / Description</th>
+                                  <th style={{ padding: '0.6rem 0.7rem', textAlign: 'center' }}>Qty</th>
+                                  <th style={{ padding: '0.6rem 0.7rem', textAlign: 'right' }}>Unit Price</th>
+                                  <th style={{ padding: '0.6rem 0.7rem', textAlign: 'right', borderRadius: '0 4px 0 0' }}>Amount</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {qtItems.map((item, idx) => (
+                                  <tr key={idx} style={{ borderBottom: '1px solid #e2e8f0' }}>
+                                    <td style={{ padding: '0.6rem 0.7rem', color: '#64748b' }}>{idx + 1}</td>
+                                    <td style={{ padding: '0.6rem 0.7rem', fontWeight: 600, color: '#0f172a' }}>{item.desc || 'Service Item'}</td>
+                                    <td style={{ padding: '0.6rem 0.7rem', textAlign: 'center' }}>{Number(item.qty) || 0}</td>
+                                    <td style={{ padding: '0.6rem 0.7rem', textAlign: 'right' }}>{fmtQt(item.price)}</td>
+                                    <td style={{ padding: '0.6rem 0.7rem', textAlign: 'right', fontWeight: 700 }}>{fmtQt((Number(item.qty) || 0) * (Number(item.price) || 0))}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+
+                            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '1.25rem' }}>
+                              <div style={{ width: '250px', fontSize: '0.82rem' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.3rem 0', color: '#475569' }}>
+                                  <span>Subtotal:</span>
+                                  <strong>{fmtQt(qtSubtotal)}</strong>
+                                </div>
+                                {Number(qtDiscount) > 0 && (
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.3rem 0', color: '#059669' }}>
+                                    <span>Discount:</span>
+                                    <strong>-{fmtQt(qtDiscount)}</strong>
+                                  </div>
+                                )}
+                                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.3rem 0', color: '#475569' }}>
+                                  <span>Tax / GST ({qtTax || 0}%):</span>
+                                  <strong>{fmtQt(qtTaxAmt)}</strong>
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.55rem 0.7rem', marginTop: '0.35rem', background: '#002147', color: '#ffffff', borderRadius: '6px', fontSize: '0.95rem' }}>
+                                  <span>Total:</span>
+                                  <strong>{fmtQt(qtGrandTotal)}</strong>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '0.9rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '1.25rem' }}>
+                              <div style={{ flex: 1 }}>
+                                <div style={{ fontSize: '0.72rem', fontWeight: 700, textTransform: 'uppercase', color: '#002147', marginBottom: '0.3rem' }}>Terms & Conditions</div>
+                                <div style={{ fontSize: '0.74rem', color: '#475569', whiteSpace: 'pre-line', lineHeight: 1.45 }}>{qtNotes}</div>
+                              </div>
+                              <div style={{ textAlign: 'center', minWidth: '140px' }}>
+                                <div style={{ borderTop: '1px solid #94a3b8', paddingTop: '0.35rem', fontSize: '0.75rem', fontWeight: 700, color: '#002147' }}>Authorized Signatory</div>
+                                <div style={{ fontSize: '0.7rem', color: '#64748b' }}>{qtCompanyName || 'InsightFlux Analytics'}</div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* H. LEAD GENERATION & FOLLOW-UPS TAB */}
+                {activeTab === 'leads' && (() => {
+                  const filteredLeads = leads.filter(l => {
+                    if (leadFilterStatus !== 'all' && (l.status || 'New').toLowerCase() !== leadFilterStatus.toLowerCase()) return false;
+                    const q = leadSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (l.leadName || '').toLowerCase().includes(q) ||
+                      (l.company || '').toLowerCase().includes(q) ||
+                      (l.phone || '').toLowerCase().includes(q) ||
+                      (l.email || '').toLowerCase().includes(q) ||
+                      (l.service || '').toLowerCase().includes(q);
+                  });
+
+                  const followUpCount = leads.filter(l => ['follow-up', 'contacted', 'proposal sent'].includes((l.status || '').toLowerCase())).length;
+                  const wonCount = leads.filter(l => ['qualified', 'won'].includes((l.status || '').toLowerCase())).length;
+
+                  return (
+                    <div className="space-y-6 animate-fade-in">
+                      <div className="flex flex-wrap justify-between items-center gap-3">
+                        <div>
+                          <h2 className="text-xl font-extrabold text-brand-navy">Lead Generation &amp; Follow-Ups</h2>
+                          <p className="text-xs text-slate-500 mt-0.5">Add new prospects, track follow-up dates, and log call/meeting updates.</p>
+                        </div>
+                        <div className="flex gap-2">
+                          <div className="bg-purple-50 border border-purple-200 px-3 py-1.5 rounded-xl text-center">
+                            <span className="block text-[10px] font-bold text-brand-purple uppercase">My Leads</span>
+                            <span className="text-sm font-extrabold text-brand-navy">{leads.length}</span>
+                          </div>
+                          <div className="bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl text-center">
+                            <span className="block text-[10px] font-bold text-amber-700 uppercase">Follow-Ups</span>
+                            <span className="text-sm font-extrabold text-amber-800">{followUpCount}</span>
+                          </div>
+                          <div className="bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl text-center">
+                            <span className="block text-[10px] font-bold text-emerald-700 uppercase">Qualified / Won</span>
+                            <span className="text-sm font-extrabold text-emerald-800">{wonCount}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                        {/* Add Lead Form */}
+                        <form onSubmit={handleAddLead} className="lg:col-span-4 bg-white border border-brand-border rounded-2xl p-5 shadow-sm space-y-3">
+                          <h3 className="text-sm font-extrabold text-brand-navy">Add New Lead</h3>
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">Lead / Contact Name *</label>
+                            <input type="text" required placeholder="e.g., Priya Sharma" value={newLeadName} onChange={e => setNewLeadName(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-3 py-2" />
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">Company</label>
+                              <input type="text" placeholder="Company" value={newLeadCompany} onChange={e => setNewLeadCompany(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-2.5 py-2" />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">Phone *</label>
+                              <input type="text" required placeholder="+91 98765 43210" value={newLeadPhone} onChange={e => setNewLeadPhone(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-2.5 py-2" />
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">Email</label>
+                              <input type="email" placeholder="email@company.com" value={newLeadEmail} onChange={e => setNewLeadEmail(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-2.5 py-2" />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">Source</label>
+                              <select value={newLeadSource} onChange={e => setNewLeadSource(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-2.5 py-2 bg-white">
+                                <option value="Cold Call">Cold Call</option>
+                                <option value="LinkedIn">LinkedIn</option>
+                                <option value="Website">Website</option>
+                                <option value="WhatsApp">WhatsApp</option>
+                                <option value="Referral">Referral</option>
+                                <option value="Event / Workshop">Event / Workshop</option>
+                                <option value="Other">Other</option>
+                              </select>
+                            </div>
+                          </div>
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">Service Interested In</label>
+                            <input type="text" placeholder="e.g., BI Dashboard / AI Solutions" value={newLeadService} onChange={e => setNewLeadService(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-3 py-2" />
+                          </div>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">Stage</label>
+                              <select value={newLeadStatus} onChange={e => setNewLeadStatus(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-2.5 py-2 bg-white">
+                                <option value="New">New</option>
+                                <option value="Contacted">Contacted</option>
+                                <option value="Follow-Up">Follow-Up</option>
+                                <option value="Qualified">Qualified</option>
+                                <option value="Proposal Sent">Proposal Sent</option>
+                                <option value="Won">Won</option>
+                                <option value="Lost">Lost</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 mb-1">Next Follow-Up</label>
+                              <input type="date" value={newLeadFollowUpDate} onChange={e => setNewLeadFollowUpDate(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-2.5 py-2" />
+                            </div>
+                          </div>
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 mb-1">Initial Notes</label>
+                            <textarea rows="2" placeholder="Requirement or call notes..." value={newLeadNotes} onChange={e => setNewLeadNotes(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-3 py-2" />
+                          </div>
+                          <button type="submit" className="w-full py-2.5 bg-brand-purple text-white text-xs font-bold rounded-xl hover:bg-purple-700 transition shadow-sm">
+                            Save Lead
+                          </button>
+                        </form>
+
+                        {/* Leads List */}
+                        <div className="lg:col-span-8 bg-white border border-brand-border rounded-2xl p-5 shadow-sm space-y-4">
+                          <div className="flex flex-wrap gap-2 justify-between items-center">
+                            <input
+                              type="text"
+                              placeholder="Search leads by name, company, phone..."
+                              value={leadSearch}
+                              onChange={e => setLeadSearch(e.target.value)}
+                              className="flex-1 min-w-[200px] text-xs border border-brand-border rounded-lg px-3 py-2"
+                            />
+                            <select value={leadFilterStatus} onChange={e => setLeadFilterStatus(e.target.value)} className="text-xs border border-brand-border rounded-lg px-3 py-2 bg-white font-semibold">
+                              <option value="all">All Stages</option>
+                              <option value="New">New</option>
+                              <option value="Contacted">Contacted</option>
+                              <option value="Follow-Up">Follow-Up</option>
+                              <option value="Qualified">Qualified</option>
+                              <option value="Proposal Sent">Proposal Sent</option>
+                              <option value="Won">Won</option>
+                              <option value="Lost">Lost</option>
+                            </select>
+                          </div>
+
+                          <div className="overflow-x-auto">
+                            <table className="w-full text-xs text-left">
+                              <thead>
+                                <tr className="border-b border-brand-border text-slate-500 uppercase text-[10px]">
+                                  <th className="py-2.5 px-2">Lead &amp; Phone</th>
+                                  <th className="py-2.5 px-2">Company &amp; Source</th>
+                                  <th className="py-2.5 px-2">Stage &amp; Next Follow-Up</th>
+                                  <th className="py-2.5 px-2">Latest Notes</th>
+                                  <th className="py-2.5 px-2 text-right">Action</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {filteredLeads.length === 0 ? (
+                                  <tr>
+                                    <td colSpan="5" className="text-center py-8 text-slate-400">No leads found. Add your first lead on the left.</td>
+                                  </tr>
+                                ) : filteredLeads.map(lead => {
+                                  const st = lead.status || 'New';
+                                  const stLower = st.toLowerCase();
+                                  let badgeCls = 'bg-purple-50 text-brand-purple';
+                                  if (stLower === 'won' || stLower === 'qualified') badgeCls = 'bg-emerald-50 text-emerald-700';
+                                  else if (stLower === 'follow-up' || stLower === 'contacted') badgeCls = 'bg-amber-50 text-amber-700';
+                                  else if (stLower === 'proposal sent') badgeCls = 'bg-sky-50 text-sky-700';
+                                  else if (stLower === 'lost') badgeCls = 'bg-red-50 text-red-700';
+
+                                  return (
+                                    <tr key={lead.id} className="border-b border-slate-100 hover:bg-slate-50/60">
+                                      <td className="py-3 px-2">
+                                        <div className="font-bold text-slate-800">{lead.leadName}</div>
+                                        <div className="text-[11px] font-semibold text-brand-purple">{lead.phone}</div>
+                                        {lead.email && <div className="text-[10px] text-slate-400">{lead.email}</div>}
+                                      </td>
+                                      <td className="py-3 px-2">
+                                        <div className="font-semibold text-slate-700">{lead.company || 'Individual'}</div>
+                                        <div className="text-[10px] text-slate-400">{lead.source || 'Direct'}{lead.service ? ` • ${lead.service}` : ''}</div>
+                                      </td>
+                                      <td className="py-3 px-2">
+                                        <span className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${badgeCls}`}>{st}</span>
+                                        {lead.followUpDate && <div className="text-[10px] text-slate-500 mt-1">Next: <strong>{lead.followUpDate}</strong></div>}
+                                      </td>
+                                      <td className="py-3 px-2 max-w-[200px]">
+                                        <div className="text-[11px] text-slate-600 line-clamp-2">{lead.notes || 'No notes'}</div>
+                                        {Array.isArray(lead.followUpHistory) && lead.followUpHistory.length > 0 && (
+                                          <div className="text-[10px] text-brand-purple font-semibold mt-0.5">{lead.followUpHistory.length} log(s)</div>
+                                        )}
+                                      </td>
+                                      <td className="py-3 px-2 text-right">
+                                        <button onClick={() => openFollowUpModal(lead)} className="px-2.5 py-1.5 bg-brand-purple text-white text-[11px] font-bold rounded-lg hover:bg-purple-700 transition">
+                                          Follow-Up
+                                        </button>
+                                      </td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Follow-Up Modal */}
+                      {showFollowUpModal && selectedLead && (
+                        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+                          <div className="bg-white rounded-2xl border border-brand-border max-w-md w-full p-6 shadow-2xl space-y-4">
+                            <div className="flex justify-between items-start">
+                              <div>
+                                <h3 className="text-base font-extrabold text-brand-navy">Log Follow-Up: {selectedLead.leadName}</h3>
+                                <p className="text-xs text-slate-500">{selectedLead.company || 'Individual'} • {selectedLead.phone}</p>
+                              </div>
+                              <button onClick={() => setShowFollowUpModal(false)} className="text-slate-400 hover:text-slate-700 text-lg font-bold">×</button>
+                            </div>
+
+                            <form onSubmit={handleSaveFollowUp} className="space-y-3">
+                              <div className="grid grid-cols-2 gap-3">
+                                <div>
+                                  <label className="block text-xs font-semibold text-slate-700 mb-1">Stage / Status</label>
+                                  <select value={followUpStatus} onChange={e => setFollowUpStatus(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-2.5 py-2 bg-white">
+                                    <option value="New">New</option>
+                                    <option value="Contacted">Contacted</option>
+                                    <option value="Follow-Up">Follow-Up</option>
+                                    <option value="Qualified">Qualified</option>
+                                    <option value="Proposal Sent">Proposal Sent</option>
+                                    <option value="Won">Won</option>
+                                    <option value="Lost">Lost</option>
+                                  </select>
+                                </div>
+                                <div>
+                                  <label className="block text-xs font-semibold text-slate-700 mb-1">Next Follow-Up Date</label>
+                                  <input type="date" value={followUpDateInput} onChange={e => setFollowUpDateInput(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-2.5 py-2" />
+                                </div>
+                              </div>
+                              <div>
+                                <label className="block text-xs font-semibold text-slate-700 mb-1">Follow-Up Note *</label>
+                                <textarea rows="3" required placeholder="What was discussed? Next steps?" value={followUpNoteInput} onChange={e => setFollowUpNoteInput(e.target.value)} className="w-full text-xs border border-brand-border rounded-lg px-3 py-2" />
+                              </div>
+
+                              {Array.isArray(selectedLead.followUpHistory) && selectedLead.followUpHistory.length > 0 && (
+                                <div className="max-h-32 overflow-y-auto bg-slate-50 border border-slate-200 rounded-xl p-2.5 space-y-1.5">
+                                  <div className="text-[10px] font-bold uppercase text-slate-400">Previous Follow-Ups</div>
+                                  {selectedLead.followUpHistory.map((h, i) => (
+                                    <div key={i} className="text-[11px] border-b border-slate-200/70 pb-1 last:border-0">
+                                      <span className="font-bold text-slate-700">{h.date}</span> <span className="text-brand-purple font-semibold">({h.status})</span> — {h.note}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+
+                              <div className="flex gap-2 pt-2">
+                                <button type="button" onClick={() => setShowFollowUpModal(false)} className="flex-1 py-2 border border-brand-border rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-50">Cancel</button>
+                                <button type="submit" className="flex-1 py-2 bg-brand-purple text-white rounded-xl text-xs font-bold hover:bg-purple-700">Save Follow-Up</button>
+                              </div>
+                            </form>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
+
+              </div>
+
+              {/* Bottom slate status bar - Hidden on mobile */}
+              <div className="hidden md:flex h-[22px] bg-white border-t border-brand-border text-slate-400 text-[11px] flex justify-between items-center px-4 select-none shrink-0 font-mono z-25">
+                <div className="flex items-center gap-3">
+                  <span>Portal: Active</span>
+                </div>
+                <div className="flex items-center gap-4">
+                  <button onClick={() => setShowRightSidebar(prev => !prev)} className="hover:text-slate-700 transition font-sans">Widgets Panel</button>
+                  <div className="flex items-center gap-1 font-sans">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#3fb950] animate-pulse"></span>
+                    <span>Synced to Cloud</span>
+                  </div>
+                </div>
+              </div>
+
+            </div>
+
+            {/* 5. RIGHT SIDEBAR COLLAPSIBLE WIDGETS PANEL (Only Attendance status remains - Hidden on mobile/tablet) */}
+            {showRightSidebar && (
+              <div className="hidden lg:flex w-56 bg-white border-l border-brand-border flex-col shrink-0 p-4 space-y-5 overflow-y-auto select-none shadow-sm">
+                
+                {/* Employee Attendance status widget */}
+                <div className="border border-brand-border bg-brand-bg rounded-xl p-4 space-y-1.5 shadow-sm">
+                  <span className="block text-[9px] font-bold text-slate-400 uppercase tracking-widest font-heading">Punch Status</span>
+                  {activePunchRecord ? (
+                    <div className="flex items-center gap-1.5 text-xs font-bold text-green-600 font-mono">
+                      <span className="w-2.5 h-2.5 rounded-full bg-green-500 animate-pulse"></span>
+                      <span>IN SHIFT</span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5 text-xs text-slate-400 font-bold">
+                      <span className="w-2.5 h-2.5 rounded-full bg-slate-350"></span>
+                      <span>PUNCHED OUT</span>
+                    </div>
+                  )}
+                </div>
+
+                <p className="text-[10px] text-slate-400 leading-normal bg-brand-bg p-3 rounded-lg border border-brand-border select-none">
+                  Your daily attendance is recorded in the centralized log. Punch out when leaving your station.
+                </p>
+
+              </div>
+            )}
+
+          </div>
+
+          {/* Mobile Bottom Navigation Bar (Visible only on mobile viewports) */}
+          <nav className="flex md:hidden bg-white border-t border-brand-border h-14 justify-between items-center shrink-0 shadow-lg z-25 overflow-x-auto no-scrollbar px-1">
+            {[
+              { id: 'dashboard', icon: 'codicon-home', label: 'Home' },
+              { id: 'tasks', icon: 'codicon-checklist', label: 'Tasks' },
+              { id: 'clients', icon: 'codicon-organization', label: 'Clients' },
+              { id: 'leads', icon: 'codicon-person-add', label: 'Leads' },
+              { id: 'quotation', icon: 'codicon-file', label: 'Quote' },
+              { id: 'attendance', icon: 'codicon-watch', label: 'Clock' },
+              { id: 'meetings', icon: 'codicon-video', label: 'Meet' },
+              { id: 'leaves', icon: 'codicon-calendar', label: 'Leaves' }
+            ].map(item => (
+              <button
+                key={item.id}
+                onClick={() => setActiveTab(item.id)}
+                className={`flex flex-col items-center justify-center min-w-[50px] flex-1 h-full text-center transition shrink-0 ${
+                  activeTab === item.id 
+                    ? 'text-brand-purple font-bold' 
+                    : 'text-slate-400 hover:text-slate-700'
+                }`}
+              >
+                <span className={`codicon ${item.icon} text-[17px]`}></span>
+                <span className="text-[8px] mt-0.5 font-bold uppercase tracking-wider whitespace-nowrap">{item.label}</span>
+              </button>
+            ))}
+            
+            {/* Profile trigger on bottom nav */}
+            <button
+              onClick={() => setActiveTab('profile')}
+              className={`flex flex-col items-center justify-center min-w-[50px] flex-1 h-full text-center transition shrink-0 ${
+                activeTab === 'profile' 
+                  ? 'text-brand-purple font-bold' 
+                  : 'text-slate-400 hover:text-slate-700'
+              }`}
+            >
+              <span className="codicon codicon-account text-[17px]"></span>
+              <span className="text-[8px] mt-0.5 font-bold uppercase tracking-wider whitespace-nowrap">Profile</span>
+            </button>
+          </nav>
+
+          {/* Task Detailed Update Dialog (Progress notification + File attachment manager) */}
+          {selectedTask && (
+            <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-6 select-none text-xs overflow-y-auto">
+              <div className="bg-white border border-brand-border w-full max-w-lg max-h-[90dvh] overflow-y-auto p-4 sm:p-6 rounded-xl shadow-xl space-y-4 sm:space-y-5 animate-fade-in text-left">
+                
+                {/* Header */}
+                <div className="flex justify-between items-start border-b border-brand-border pb-3">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900 font-heading leading-tight truncate max-w-[240px]" title={selectedTask.title}>{selectedTask.title}</h3>
+                    <p className="text-[10px] text-slate-400 font-mono mt-1">ID: {selectedTask.id}</p>
+                  </div>
+                  <button
+                    onClick={() => setSelectedTask(null)}
+                    className="text-slate-400 hover:text-slate-900 text-lg leading-none"
+                  >
+                    &times;
+                  </button>
+                </div>
+
+                {/* Details */}
+                <div className="space-y-4">
+                  <div>
+                    <span className="block text-[10px] text-slate-400 uppercase font-bold tracking-wider mb-1">Task Description</span>
+                    <p className="text-slate-700 bg-slate-50 p-3 rounded-lg border border-brand-border leading-relaxed max-h-24 overflow-y-auto">{selectedTask.desc || 'No details provided.'}</p>
+                  </div>
+
+                  {/* Progress Notification Slider Form */}
+                  <form onSubmit={handleUpdateTaskProgress} className="space-y-2 border-t border-brand-border pt-4">
+                    <div className="flex justify-between items-center select-none">
+                      <label className="block text-[10px] text-slate-400 uppercase font-bold tracking-wider">Completion Percentage</label>
+                      <span className="text-xs font-bold text-brand-purple font-mono">{taskProgressVal}%</span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="range"
+                        min="0"
+                        max="100"
+                        className="w-full h-1 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-brand-purple"
+                        value={taskProgressVal}
+                        onChange={e => setTaskProgressVal(e.target.value)}
+                      />
+                      <button
+                        type="submit"
+                        className="bg-brand-purple hover:bg-brand-purple/90 text-white text-[10px] font-bold py-1.5 px-3 rounded-lg transition shrink-0"
+                      >
+                        Notify Admin
+                      </button>
+                    </div>
+                  </form>
+
+                  {/* Task Documents File attachment manager */}
+                  <div className="border-t border-brand-border pt-4 space-y-3">
+                    <div className="flex justify-between items-center">
+                      <span className="block text-[10px] text-slate-400 uppercase font-bold tracking-wider">Attachments (PDF, Docs, Slides)</span>
+                      
+                      {/* Document upload trigger */}
+                      <label className="bg-brand-purple/10 hover:bg-brand-purple/20 text-brand-purple text-[10px] font-bold py-1 px-3 rounded-lg cursor-pointer transition border border-brand-purple/20 select-none">
+                        Attach File
+                        <input
+                          type="file"
+                          accept=".pdf,.doc,.docx,.ppt,.pptx,image/*"
+                          onChange={handleTaskAttachmentUpload}
+                          className="hidden"
+                        />
+                      </label>
+                    </div>
+
+                    <div className="space-y-1.5 max-h-32 overflow-y-auto">
+                      {!selectedTask.uploadedFiles || selectedTask.uploadedFiles.length === 0 ? (
+                        <p className="text-slate-400 italic text-[11px]">No documents attached to this task card.</p>
+                      ) : (
+                        selectedTask.uploadedFiles.map((fileName, idx) => (
+                          <div key={idx} className="flex justify-between items-center bg-slate-50 border border-brand-border p-2 rounded-lg text-slate-700">
+                            <span className="truncate max-w-[70%] font-mono text-[11px]">{fileName}</span>
+                            <button
+                              onClick={() => handleViewAttachment(fileName)}
+                              className="text-[9px] bg-brand-purple text-white py-0.5 px-2 rounded-md hover:bg-brand-purple/90 transition font-bold uppercase"
+                            >
+                              Open File
+                            </button>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+
+                </div>
+
+                {/* Footer */}
+                <div className="flex justify-end border-t border-brand-border pt-3">
+                  <button
+                    onClick={() => setSelectedTask(null)}
+                    className="bg-slate-100 hover:bg-slate-200 border border-brand-border text-slate-700 font-bold py-1.5 px-4 rounded-lg transition"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Task Modal Overlay Dialog */}
+          {showTaskModal && (
+            <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-6 select-none text-xs overflow-y-auto">
+              <div className="bg-white border border-brand-border w-full max-w-md max-h-[90dvh] overflow-y-auto p-5 sm:p-6 rounded-xl shadow-lg space-y-4 animate-fade-in">
+                <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider font-heading">Create New Task Card</h3>
+                <form onSubmit={handleAddTask} className="space-y-4 text-left">
+                  <div>
+                    <label className="block text-[10px] text-slate-400 uppercase font-bold tracking-wider mb-1.5">Task Title</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Optimize database indexes"
+                      className="w-full bg-slate-50 border border-brand-border rounded-lg py-2 px-3 text-slate-900 outline-none focus:border-brand-purple transition"
+                      value={taskTitle}
+                      onChange={e => setTaskTitle(e.target.value)}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] text-slate-400 uppercase font-bold tracking-wider mb-1.5">Task Description</label>
+                    <textarea
+                      required
+                      rows="3"
+                      placeholder="Describe target goals..."
+                      className="w-full bg-slate-50 border border-brand-border rounded-lg py-2 px-3 text-slate-900 outline-none focus:border-brand-purple transition resize-none"
+                      value={taskDesc}
+                      onChange={e => setTaskDesc(e.target.value)}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-[10px] text-slate-400 uppercase font-bold tracking-wider mb-1.5">Priority</label>
+                    <select
+                      className="w-full bg-slate-50 border border-brand-border rounded-lg py-2 px-3 text-slate-900 outline-none focus:border-brand-purple transition"
+                      value={taskPriority}
+                      onChange={e => setTaskPriority(e.target.value)}
+                    >
+                      <option value="low">Low Priority</option>
+                      <option value="medium">Medium Priority</option>
+                      <option value="high">High Priority</option>
+                    </select>
+                  </div>
+
+                  <div className="flex justify-end gap-2.5 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowTaskModal(false)}
+                      className="bg-slate-100 hover:bg-slate-200 border border-brand-border text-slate-700 font-bold py-2 px-4 rounded-lg transition"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="bg-brand-purple hover:bg-brand-purple/90 text-white font-bold py-2 px-4 rounded-lg transition"
+                    >
+                      Save Task
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+        </div>
+      );
+    }
+
+    const container = document.getElementById('react-root');
+    const root = ReactDOM.createRoot(container);
+    root.render(<App />);
+  </script>
+</body>
+</html>

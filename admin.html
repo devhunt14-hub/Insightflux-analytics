@@ -1,0 +1,3900 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Portal - InsightFlux Analytics</title>
+  <link rel="stylesheet" href="css/style.css">
+  <!-- Firebase SDK Compat -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <!-- Chart.js & PDF Export Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="js/firebase-helper.js"></script>
+  <style>
+    /* Admin Portal Specific CSS Overrides & Custom Glass Styles */
+    .admin-body {
+      font-family: 'Lexend', sans-serif;
+      background-color: #f4f7fb;
+      background-image: radial-gradient(#E2E8F0 1.2px, transparent 1.2px);
+      background-size: 24px 24px;
+      min-height: 100vh;
+      color: var(--text-dark);
+      padding: 0;
+      margin: 0;
+    }
+
+    [data-theme="dark"] .admin-body {
+      background-color: #f4f7fb;
+      background-image: radial-gradient(#E2E8F0 1.2px, transparent 1.2px);
+      background-size: 24px 24px;
+      color: var(--text-dark);
+    }
+
+    /* Auth Card (Glass Panel) */
+    .auth-container {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 2rem;
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 440px;
+      padding: 2.5rem;
+      border-radius: 16px;
+      border: 1px solid var(--border-color);
+      background: #ffffff;
+      box-shadow: 0 10px 30px rgba(0, 33, 71, 0.08);
+      text-align: center;
+    }
+
+    .auth-logo {
+      height: 64px;
+      width: auto;
+      margin: 0 auto 1.5rem;
+      border-radius: 12px;
+    }
+
+    .auth-title {
+      font-family: 'Lexend', sans-serif;
+      font-size: 1.8rem;
+      margin-bottom: 0.5rem;
+      color: var(--deep-navy);
+    }
+
+    .auth-subtitle {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin-bottom: 2rem;
+    }
+
+    .form-group-admin {
+      margin-bottom: 1.25rem;
+      text-align: left;
+    }
+
+    .form-group-admin label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--deep-navy);
+      margin-bottom: 0.5rem;
+    }
+
+    .admin-input {
+      width: 100%;
+      padding: 0.8rem 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background: #ffffff;
+      color: var(--text-dark);
+      transition: all 0.3s ease;
+      font-family: inherit;
+    }
+
+    [data-theme="dark"] .admin-input {
+      background: #ffffff;
+      color: var(--text-dark);
+      border-color: var(--border-color);
+    }
+
+    .admin-input:focus {
+      outline: none;
+      border-color: var(--primary-purple);
+      box-shadow: 0 0 0 3px rgba(237, 111, 38, 0.15);
+    }
+
+    /* Dashboard Layout */
+    .admin-header {
+      padding: 1.25rem 2rem;
+      border-bottom: 2px solid #ed6f26;
+      background: #ffffff;
+      box-shadow: 0 2px 10px rgba(0, 33, 71, 0.05);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .admin-header-logo-group {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .admin-header-logo {
+      height: 40px;
+      border-radius: 8px;
+    }
+
+    .admin-header-title {
+      font-family: 'Lexend', sans-serif;
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--deep-navy);
+      letter-spacing: -0.01em;
+      margin: 0;
+    }
+
+    .admin-header-title span {
+      color: #ed6f26;
+      background: none;
+      -webkit-background-clip: initial;
+      -webkit-text-fill-color: initial;
+    }
+
+    .admin-dashboard-container {
+      max-width: 1300px;
+      margin: 2.5rem auto;
+      padding: 0 2rem;
+    }
+
+    /* Stats Grid */
+    .admin-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .stat-card-glass {
+      padding: 1.75rem;
+      border-radius: 20px;
+      border: 1px solid var(--border-color);
+      background: var(--glass-bg);
+      backdrop-filter: blur(15px);
+      -webkit-backdrop-filter: blur(15px);
+      box-shadow: var(--glass-shadow);
+      display: flex;
+      align-items: center;
+      gap: 1.25rem;
+      transition: transform 0.3s ease;
+    }
+
+    .stat-card-glass:hover {
+      transform: translateY(-4px);
+    }
+
+    .stat-icon-wrapper {
+      width: 56px;
+      height: 56px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #fff3ec;
+      color: #ed6f26;
+    }
+
+    .stat-info h3 {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      margin: 0 0 0.25rem 0;
+      font-weight: 500;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .stat-info p {
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--deep-navy);
+      margin: 0;
+      line-height: 1;
+    }
+
+    /* Controls & Tabs Container */
+    .dashboard-panel-glass {
+      border-radius: 16px;
+      border: 1px solid var(--border-color);
+      background: #ffffff;
+      box-shadow: var(--glass-shadow);
+      padding: 2rem;
+      margin-bottom: 3rem;
+    }
+
+    .panel-controls-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 2rem;
+      border-bottom: 2px solid #ed6f26;
+      padding-bottom: 1.5rem;
+    }
+
+    .admin-tabs-list {
+      display: flex;
+      flex-wrap: wrap;
+      width: 100%;
+      max-width: 100%;
+      box-sizing: border-box;
+      gap: 0.45rem;
+      background: #eef2f6;
+      padding: 0.45rem;
+      border-radius: 12px;
+      border: 1px solid #E2E8F0;
+    }
+
+    .admin-tab-btn {
+      padding: 0.55rem 1rem;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      font-family: inherit;
+      white-space: nowrap;
+    }
+
+    .admin-tab-btn.active {
+      background: #ed6f26;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(237, 111, 38, 0.25);
+    }
+
+    [data-theme="dark"] .admin-tab-btn.active {
+      background: #ed6f26;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(237, 111, 38, 0.25);
+    }
+
+    .panel-actions-group {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .search-input-admin {
+      padding: 0.55rem 1rem;
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      background: #ffffff;
+      font-size: 0.85rem;
+      width: 220px;
+      transition: all 0.3s ease;
+      font-family: inherit;
+    }
+
+    .search-input-admin:focus {
+      outline: none;
+      width: 280px;
+      border-color: #ed6f26;
+      box-shadow: 0 0 0 3px rgba(237, 111, 38, 0.15);
+    }
+
+    /* Data Table / Content rendering */
+    .table-responsive-admin {
+      overflow-x: auto;
+      border-radius: 12px;
+      border: 1px solid #E2E8F0;
+    }
+
+    .admin-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.9rem;
+    }
+
+    .admin-table th {
+      background: #002147;
+      color: #ffffff;
+      font-weight: 600;
+      padding: 1rem 1.25rem;
+      border-bottom: 2px solid #ed6f26;
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .admin-table td {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid #E2E8F0;
+      color: var(--text-dark);
+      vertical-align: top;
+      line-height: 1.5;
+    }
+
+    [data-theme="dark"] .admin-table td {
+      color: var(--text-dark);
+    }
+
+    .admin-table tr:hover td {
+      background: #fff3ec;
+    }
+
+    .action-btn-admin {
+      background: rgba(239, 68, 68, 0.08);
+      border: 1px solid rgba(239, 68, 68, 0.2);
+      color: #EF4444;
+      padding: 0.35rem 0.65rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      font-weight: 600;
+      transition: all 0.2s ease;
+    }
+
+    .action-btn-admin:hover {
+      background: #EF4444;
+      color: #fff;
+      border-color: #EF4444;
+      box-shadow: 0 4px 12px rgba(239, 68, 68, 0.2);
+    }
+
+    .btn-outline-admin {
+      background: transparent;
+      border: 1px solid var(--border-color);
+      color: var(--primary-purple);
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .btn-outline-admin:hover {
+      background: var(--primary-purple);
+      color: #fff;
+      border-color: var(--primary-purple);
+    }
+
+    .empty-state-box {
+      text-align: center;
+      padding: 4rem 2rem;
+      color: var(--text-muted);
+    }
+
+    .empty-state-box svg {
+      color: var(--primary-purple);
+      opacity: 0.4;
+      margin-bottom: 1rem;
+    }
+
+    /* Modal dialog overrides for theme toggles */
+    [data-theme="dark"] .admin-header {
+      background: rgba(11, 15, 25, 0.85);
+      border-color: rgba(108, 59, 255, 0.2);
+    }
+
+    [data-theme="dark"] .admin-header-title {
+      color: var(--white);
+    }
+
+    [data-theme="dark"] .dashboard-panel-glass {
+      background: rgba(17, 24, 39, 0.65);
+      border-color: rgba(108, 59, 255, 0.2);
+    }
+
+    /* Responsive Split Grid for Form & Table Panels */
+    .admin-split-grid {
+      display: grid;
+      grid-template-columns: 1fr 2fr;
+      gap: 2rem;
+      align-items: start;
+    }
+
+    @media (max-width: 992px) {
+      .admin-split-grid {
+        grid-template-columns: 1fr;
+        gap: 1.5rem;
+      }
+    }
+
+    .shift-policy-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 0.75rem;
+      font-size: 0.8rem;
+    }
+
+    @media (max-width: 640px) {
+      .shift-policy-grid {
+        grid-template-columns: 1fr;
+        gap: 0.5rem;
+      }
+    }
+
+    /* Responsive adjustments for Admin Portal */
+    @media (max-width: 768px) {
+      .admin-header {
+        padding: 0.85rem 1rem;
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .admin-header-logo-group {
+        width: auto;
+        justify-content: flex-start;
+      }
+      .admin-header-logo {
+        height: 32px;
+        width: auto;
+      }
+      .admin-header-title {
+        font-size: 1.05rem;
+      }
+      .admin-dashboard-container {
+        padding: 0 0.85rem;
+        margin: 1rem auto;
+      }
+      .admin-stats-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 0.75rem;
+        margin-bottom: 1.5rem;
+      }
+      .stat-card-glass {
+        padding: 0.85rem 1rem;
+        border-radius: 14px;
+        gap: 0.75rem;
+      }
+      .stat-icon-wrapper {
+        width: 38px;
+        height: 38px;
+        border-radius: 8px;
+      }
+      .stat-icon-wrapper svg {
+        width: 18px;
+        height: 18px;
+      }
+      .stat-info h3 {
+        font-size: 0.68rem;
+        margin-bottom: 0.15rem;
+      }
+      .stat-info p {
+        font-size: 1.35rem;
+      }
+      .dashboard-panel-glass {
+        padding: 1rem;
+        border-radius: 18px;
+        margin-bottom: 1.5rem;
+      }
+      .panel-controls-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.85rem;
+        padding-bottom: 1rem;
+      }
+      .admin-tabs-list {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        width: 100%;
+        gap: 0.4rem;
+        padding: 0.4rem;
+        scrollbar-width: none;
+      }
+      .admin-tabs-list::-webkit-scrollbar {
+        display: none;
+      }
+      .admin-tab-btn {
+        flex: 0 0 auto;
+        white-space: nowrap;
+        text-align: center;
+        padding: 0.55rem 0.9rem;
+        font-size: 0.82rem;
+        border-radius: 20px;
+      }
+      .panel-actions-group {
+        width: 100%;
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .search-input-admin {
+        width: 100% !important;
+        max-width: 100%;
+      }
+      .btn-outline-admin {
+        width: auto;
+        justify-content: center;
+        padding: 0.45rem 0.85rem;
+        font-size: 0.82rem;
+      }
+      .table-responsive-admin {
+        -webkit-overflow-scrolling: touch;
+      }
+      .admin-table {
+        min-width: 600px;
+      }
+      .admin-table th, .admin-table td {
+        padding: 0.65rem 0.75rem;
+        font-size: 0.8rem;
+      }
+      .auth-container {
+        padding: 1rem;
+      }
+      .auth-card {
+        padding: 1.75rem 1.25rem;
+        border-radius: 18px;
+      }
+      .modal-container {
+        width: 95%;
+        margin: 0 auto;
+      }
+      .modal-body {
+        padding: 1.5rem 1rem;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .admin-stats-grid {
+        grid-template-columns: 1fr;
+      }
+      .admin-header-title {
+        font-size: 0.95rem;
+      }
+      .admin-header {
+        padding: 0.75rem 0.75rem;
+      }
+    }
+  </style>
+</head>
+<body class="admin-body">
+
+  <div class="dot-grid-bg"></div>
+
+  <!-- Authentication Login Screen -->
+  <div id="admin-login-screen" class="auth-container">
+    <div class="auth-card">
+      <img src="assets/logo.jpeg" alt="InsightFlux Logo" class="auth-logo">
+      <h1 class="auth-title">Admin Console</h1>
+      <p class="auth-subtitle">Sign in to manage InsightFlux operations</p>
+      
+      <div id="login-error-msg" style="color: #ef4444; font-size: 0.85rem; margin-bottom: 1rem; font-weight: 600; display: none;">
+        Invalid username or password!
+      </div>
+
+      <form id="admin-login-form">
+        <div class="form-group-admin">
+          <label for="admin-username">Username</label>
+          <input type="text" id="admin-username" class="admin-input" placeholder="Enter username..." required autocomplete="username">
+        </div>
+        
+        <div class="form-group-admin">
+          <label for="admin-password">Password</label>
+          <input type="password" id="admin-password" class="admin-input" placeholder="••••••••" required autocomplete="current-password">
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;">Verify Credentials</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Dashboard Panel Screen -->
+  <div id="admin-dashboard-screen" style="display: none;">
+    <!-- Admin Header -->
+    <header class="admin-header">
+      <div class="admin-header-logo-group">
+        <a href="index.html">
+          <img src="assets/logo.jpeg" alt="InsightFlux Logo" class="admin-header-logo">
+        </a>
+        <h2 class="admin-header-title">InsightFlux <span>Admin Portal</span></h2>
+      </div>
+
+      <div style="display: flex; align-items: center; gap: 1rem;">
+
+
+        <button id="admin-logout-btn" class="btn-outline-admin">
+          <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+          Logout
+        </button>
+      </div>
+    </header>
+
+    <main class="admin-dashboard-container">
+      <!-- Stats Cards -->
+      <section class="admin-stats-grid">
+        <!-- Stat 1 -->
+        <div class="stat-card-glass">
+          <div class="stat-icon-wrapper" style="background: rgba(108, 59, 255, 0.1); color: var(--primary-purple);">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c0 2 2 3 6 3s6-1 6-3v-5"/></svg>
+          </div>
+          <div class="stat-info">
+            <h3>Workshop Registrations</h3>
+            <p id="stat-count-registrations">0</p>
+          </div>
+        </div>
+        
+        <!-- Stat 2 -->
+        <div class="stat-card-glass">
+          <div class="stat-icon-wrapper" style="background: rgba(14, 165, 233, 0.1); color: #0EA5E9;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
+          </div>
+          <div class="stat-info">
+            <h3>Contact Inquiries</h3>
+            <p id="stat-count-contacts">0</p>
+          </div>
+        </div>
+        
+        <!-- Stat 3 -->
+        <div class="stat-card-glass">
+          <div class="stat-icon-wrapper" style="background: rgba(5, 150, 105, 0.1); color: #059669;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path></svg>
+          </div>
+          <div class="stat-info">
+            <h3>Job Applications</h3>
+            <p id="stat-count-applications">0</p>
+          </div>
+        </div>
+
+        <!-- Stat 4 -->
+        <div class="stat-card-glass">
+          <div class="stat-icon-wrapper" style="background: rgba(236, 72, 153, 0.1); color: #ec4899;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+          </div>
+          <div class="stat-info">
+            <h3>Total Employees</h3>
+            <p id="stat-count-employees">0</p>
+          </div>
+        </div>
+
+        <!-- Stat 5 -->
+        <div class="stat-card-glass">
+          <div class="stat-icon-wrapper" style="background: rgba(14, 165, 233, 0.1); color: #0EA5E9;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
+          </div>
+          <div class="stat-info">
+            <h3>Active Clients</h3>
+            <p id="stat-count-clients">0</p>
+          </div>
+        </div>
+
+        <!-- Stat 6: Free Consulting -->
+        <div class="stat-card-glass">
+          <div class="stat-icon-wrapper" style="background: rgba(217, 4, 41, 0.1); color: #d90429;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+          </div>
+          <div class="stat-info">
+            <h3>Free Consulting</h3>
+            <p id="stat-count-consulting">0</p>
+          </div>
+        </div>
+
+        <!-- Stat 7: Training Applications -->
+        <div class="stat-card-glass">
+          <div class="stat-icon-wrapper" style="background: rgba(139, 92, 246, 0.12); color: #8b5cf6;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
+          </div>
+          <div class="stat-info">
+            <h3>Training Applications</h3>
+            <p id="stat-count-training">0</p>
+          </div>
+        </div>
+
+        <!-- Stat 8: Gross Revenue -->
+        <div class="stat-card-glass">
+          <div class="stat-icon-wrapper" style="background: rgba(16, 185, 129, 0.12); color: #059669;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"></line><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path></svg>
+          </div>
+          <div class="stat-info">
+            <h3>Revenue</h3>
+            <p id="stat-total-revenue" style="color: #059669;">₹0</p>
+          </div>
+        </div>
+
+        <!-- Stat 9: Total Spends -->
+        <div class="stat-card-glass">
+          <div class="stat-icon-wrapper" style="background: rgba(239, 68, 68, 0.12); color: #dc2626;">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg>
+          </div>
+          <div class="stat-info">
+            <h3>Spends</h3>
+            <p id="stat-total-spends" style="color: #dc2626;">₹0</p>
+          </div>
+        </div>
+
+        <!-- Stat 10: Total (Net Revenue) -->
+        <div class="stat-card-glass" style="border-color: rgba(108, 59, 255, 0.25);">
+          <div class="stat-icon-wrapper" style="background: rgba(108, 59, 255, 0.15); color: var(--primary-purple);">
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>
+          </div>
+          <div class="stat-info">
+            <h3>Total Revenue (Net)</h3>
+            <p id="stat-net-revenue" style="color: var(--primary-purple);">₹0</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Main Panel -->
+      <section class="dashboard-panel-glass">
+        <!-- Controls & Tab Nav -->
+        <div class="panel-controls-row">
+          <div class="admin-tabs-list">
+            <button class="admin-tab-btn active" data-tab="dashboard">Dashboard & Revenue</button>
+            <button class="admin-tab-btn" data-tab="registrations">Workshop Registrations</button>
+            <button class="admin-tab-btn" data-tab="consulting">Free Consulting</button>
+            <button class="admin-tab-btn" data-tab="training-applications">Training Applications</button>
+            <button class="admin-tab-btn" data-tab="contacts">Contact Inquiries</button>
+            <button class="admin-tab-btn" data-tab="applications">Job Applications</button>
+            <button class="admin-tab-btn" data-tab="employees">Employee Directory</button>
+            <button class="admin-tab-btn" data-tab="tasks">Task Management</button>
+            <button class="admin-tab-btn" data-tab="leaves">Leave Requests</button>
+            <button class="admin-tab-btn" data-tab="attendance">Attendance Sheet</button>
+            <button class="admin-tab-btn" data-tab="clients">Client Management</button>
+            <button class="admin-tab-btn" data-tab="leads">Lead Generation & Follow-Ups</button>
+            <button class="admin-tab-btn" data-tab="trainers">Trainer Management</button>
+            <button class="admin-tab-btn" data-tab="quotation" style="background: rgba(108, 59, 255, 0.1); color: var(--primary-purple);">Quotation Generator</button>
+          </div>
+
+          <div class="panel-actions-group">
+            <input type="text" id="admin-search-box" class="search-input-admin" placeholder="Search entries...">
+            <button id="admin-clear-btn" class="btn-outline-admin" style="border-color: rgba(239, 68, 68, 0.3); color: #EF4444;" title="Clear all data">
+              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18m-2 0v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6m3 0V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+              Clear Tab Entries
+            </button>
+          </div>
+        </div>
+
+        <!-- Dashboard & Revenue Panel -->
+        <div id="tab-content-dashboard" class="tab-panel-admin">
+          <!-- Financial Summary Banner -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.5rem;">
+            <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.2); border-radius: 14px; padding: 1.15rem 1.25rem;">
+              <div style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #059669;">Total Revenue (Inflow)</div>
+              <div id="dash-revenue-val" style="font-size: 1.65rem; font-weight: 800; color: #059669; margin-top: 0.25rem;">₹0.00</div>
+            </div>
+            <div style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 14px; padding: 1.15rem 1.25rem;">
+              <div style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: #dc2626;">Total Spends (Outflow)</div>
+              <div id="dash-spends-val" style="font-size: 1.65rem; font-weight: 800; color: #dc2626; margin-top: 0.25rem;">₹0.00</div>
+            </div>
+            <div style="background: rgba(108, 59, 255, 0.08); border: 1px solid rgba(108, 59, 255, 0.25); border-radius: 14px; padding: 1.15rem 1.25rem;">
+              <div style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--primary-purple);">Total Revenue (Net = Revenue - Spends)</div>
+              <div id="dash-net-val" style="font-size: 1.65rem; font-weight: 800; color: var(--primary-purple); margin-top: 0.25rem;">₹0.00</div>
+            </div>
+          </div>
+
+          <!-- Charts Row -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.25rem; margin-bottom: 2rem;">
+            <div style="background: #ffffff; border: 1px solid var(--border-color); border-radius: 16px; padding: 1.25rem; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
+              <h4 style="margin: 0 0 0.75rem 0; font-size: 0.95rem; color: var(--deep-navy);">Revenue vs Spends Trend</h4>
+              <div style="position: relative; height: 250px;">
+                <canvas id="chart-revenue-spends"></canvas>
+              </div>
+            </div>
+            <div style="background: #ffffff; border: 1px solid var(--border-color); border-radius: 16px; padding: 1.25rem; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
+              <h4 style="margin: 0 0 0.75rem 0; font-size: 0.95rem; color: var(--deep-navy);">Leads & Operations Overview</h4>
+              <div style="position: relative; height: 250px;">
+                <canvas id="chart-operations-overview"></canvas>
+              </div>
+            </div>
+            <div style="background: #ffffff; border: 1px solid var(--border-color); border-radius: 16px; padding: 1.25rem; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
+              <h4 style="margin: 0 0 0.75rem 0; font-size: 0.95rem; color: var(--deep-navy);">Finance by Category</h4>
+              <div style="position: relative; height: 250px;">
+                <canvas id="chart-finance-categories"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Revenue & Spends Entry Form + Ledger Table -->
+          <div class="admin-split-grid">
+            <div class="sub-panel-card">
+              <h3 style="margin-top:0; font-size:1.1rem; color:var(--deep-navy);">Add Revenue / Spend</h3>
+              <form id="admin-finance-form">
+                <div class="form-group-admin">
+                  <label>Transaction Type</label>
+                  <select id="fin-type" class="admin-input" required>
+                    <option value="revenue">Revenue (+ Inflow)</option>
+                    <option value="spend">Spend (- Outflow)</option>
+                  </select>
+                </div>
+                <div class="form-group-admin">
+                  <label>Title / Description</label>
+                  <input type="text" id="fin-title" class="admin-input" placeholder="e.g., Client Analytics Project / Cloud Hosting" required>
+                </div>
+                <div class="form-group-admin">
+                  <label>Category</label>
+                  <select id="fin-category" class="admin-input" required>
+                    <option value="Client Project">Client Project</option>
+                    <option value="Training & Workshop">Training & Workshop</option>
+                    <option value="Consulting">Consulting</option>
+                    <option value="Salaries & Stipends">Salaries & Stipends</option>
+                    <option value="Marketing & Ads">Marketing & Ads</option>
+                    <option value="Software & Cloud">Software & Cloud</option>
+                    <option value="Office & Operations">Office & Operations</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                  <div class="form-group-admin">
+                    <label>Amount (₹)</label>
+                    <input type="number" id="fin-amount" class="admin-input" min="0" step="0.01" placeholder="5000" required>
+                  </div>
+                  <div class="form-group-admin">
+                    <label>Date</label>
+                    <input type="date" id="fin-date" class="admin-input" required>
+                  </div>
+                </div>
+                <div class="form-group-admin">
+                  <label>Notes (Optional)</label>
+                  <input type="text" id="fin-notes" class="admin-input" placeholder="Invoice #, vendor, etc.">
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%; border-radius: 10px; font-weight: 700;">Save Entry</button>
+              </form>
+            </div>
+
+            <div class="table-responsive-admin">
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th>Title & Notes</th>
+                    <th>Category</th>
+                    <th>Amount</th>
+                    <th style="text-align: center;">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="finance-table-body">
+                  <!-- Injected by JavaScript -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rendered Tables -->
+        <div id="tab-content-registrations" class="tab-panel-admin" style="display: none;">
+          <div class="table-responsive-admin">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Student Name</th>
+                  <th>Email Address</th>
+                  <th>WhatsApp Number</th>
+                  <th>Institution/Company</th>
+                  <th>Workshop Name</th>
+                  <th style="text-align: center;">Action</th>
+                </tr>
+              </thead>
+              <tbody id="registrations-table-body">
+                <!-- Injected by JavaScript -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="tab-content-contacts" class="tab-panel-admin" style="display: none;">
+          <div class="table-responsive-admin">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Sender</th>
+                  <th>Corporate Email</th>
+                  <th>Phone</th>
+                  <th>Company</th>
+                  <th>Channel</th>
+                  <th style="width: 30%;">Project Brief</th>
+                  <th style="text-align: center;">Action</th>
+                </tr>
+              </thead>
+              <tbody id="contacts-table-body">
+                <!-- Injected by JavaScript -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="tab-content-applications" class="tab-panel-admin" style="display: none;">
+          <div class="table-responsive-admin">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Candidate</th>
+                  <th>Applied Role</th>
+                  <th>Email</th>
+                  <th>Phone</th>
+                  <th>LinkedIn/Portfolio</th>
+                  <th style="width: 25%;">Motivation</th>
+                  <th style="text-align: center;">Action</th>
+                </tr>
+              </thead>
+              <tbody id="applications-table-body">
+                <!-- Injected by JavaScript -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Free Consulting Leads Panel -->
+        <div id="tab-content-consulting" class="tab-panel-admin" style="display: none;">
+          <div class="table-responsive-admin">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Full Name</th>
+                  <th>Phone Number</th>
+                  <th>City</th>
+                  <th>Source</th>
+                  <th style="text-align: center;">Action</th>
+                </tr>
+              </thead>
+              <tbody id="consulting-table-body">
+                <!-- Injected by JavaScript -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Training Applications Panel -->
+        <div id="tab-content-training-applications" class="tab-panel-admin" style="display: none;">
+          <div class="table-responsive-admin">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Applicant</th>
+                  <th>Training Program</th>
+                  <th>Mode</th>
+                  <th>Email</th>
+                  <th>Phone</th>
+                  <th>College / Org</th>
+                  <th style="width: 22%;">Learning Goals</th>
+                  <th style="text-align: center;">Action</th>
+                </tr>
+              </thead>
+              <tbody id="training-applications-table-body">
+                <!-- Injected by JavaScript -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Employee Directory Panel -->
+        <div id="tab-content-employees" class="tab-panel-admin" style="display: none;">
+          <div class="admin-split-grid">
+            <!-- Left: Add/Edit Form -->
+            <div class="panel-card-glass" style="padding: 1.5rem; background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 16px;">
+              <h3 id="employee-form-title" style="margin-top: 0; color: var(--deep-navy); font-size: 1.15rem; margin-bottom: 1.25rem;">Register New Employee</h3>
+              <form id="admin-employee-form">
+                <input type="hidden" id="emp-edit-id">
+                <div class="form-group-workspace">
+                  <label for="emp-name">Full Name</label>
+                  <input type="text" id="emp-name" class="input-control-workspace" placeholder="e.g. Sudharsan Valampuri" required style="padding: 0.55rem 0.75rem;">
+                </div>
+                <div class="form-group-workspace">
+                  <label for="emp-username">Username</label>
+                  <input type="text" id="emp-username" class="input-control-workspace" placeholder="e.g. sudharsan" required style="padding: 0.55rem 0.75rem;">
+                </div>
+                <div class="form-group-workspace">
+                  <label for="emp-password">Access Password</label>
+                  <input type="text" id="emp-password" class="input-control-workspace" placeholder="e.g. Su@12345" required style="padding: 0.55rem 0.75rem;">
+                </div>
+                <div class="form-group-workspace">
+                  <label for="emp-role">Job Title / Role</label>
+                  <input type="text" id="emp-role" class="input-control-workspace" placeholder="e.g. Software Engineer" required style="padding: 0.55rem 0.75rem;">
+                </div>
+                <div class="form-group-workspace">
+                  <label for="emp-email">Corporate Email</label>
+                  <input type="email" id="emp-email" class="input-control-workspace" placeholder="e.g. sudharsan@domain.com" required style="padding: 0.55rem 0.75rem;">
+                </div>
+                <div class="form-group-workspace">
+                  <label for="emp-joindate">Date Joined</label>
+                  <input type="date" id="emp-joindate" class="input-control-workspace" required style="padding: 0.55rem 0.75rem;">
+                </div>
+                <div class="form-group-workspace">
+                  <label for="emp-photo-input">Profile Photo</label>
+                  <div style="display:flex; align-items:center; gap:0.75rem; margin-top:0.25rem;">
+                    <div id="emp-photo-preview" style="width:44px; height:44px; border-radius:50%; background:rgba(108, 59, 255, 0.1); border:1px dashed var(--primary-purple); display:flex; align-items:center; justify-content:center; overflow:hidden; font-weight:bold; color:var(--primary-purple); flex-shrink:0;">
+                      <i class="fa-solid fa-camera"></i>
+                    </div>
+                    <input type="file" id="emp-photo-input" accept="image/*" class="input-control-workspace" style="padding: 0.35rem 0.5rem; font-size:0.8rem;">
+                    <input type="hidden" id="emp-photo-base64">
+                  </div>
+                </div>
+                <div style="display: flex; gap: 0.5rem; margin-top: 1.5rem;">
+                  <button type="button" class="btn btn-secondary" id="btn-emp-form-clear" style="padding: 0.5rem 0.85rem; font-size: 0.85rem; flex: 1;">Clear</button>
+                  <button type="submit" class="btn btn-primary" id="btn-emp-form-save" style="padding: 0.5rem 1.15rem; font-size: 0.85rem; flex: 2;">Save Employee</button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Right: Employees Table -->
+            <div class="table-responsive-admin">
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>Avatar</th>
+                    <th>Name</th>
+                    <th>Username</th>
+                    <th>Password</th>
+                    <th>Role</th>
+                    <th>Email</th>
+                    <th>Joined</th>
+                    <th style="text-align: center;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="employees-table-body">
+                  <!-- Loaded dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Task Management Panel -->
+        <div id="tab-content-tasks" class="tab-panel-admin" style="display: none;">
+          <div class="admin-split-grid">
+            <!-- Left: Add/Assign Form -->
+            <div class="panel-card-glass" style="padding: 1.5rem; background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 16px;">
+              <h3 style="margin-top: 0; color: var(--deep-navy); font-size: 1.15rem; margin-bottom: 1.25rem;">Create &amp; Assign Task</h3>
+              <form id="admin-task-form">
+                <div class="form-group-workspace">
+                  <label for="task-assignee">Assignee Employee</label>
+                  <select id="task-assignee" class="input-control-workspace" required style="padding: 0.55rem 0.75rem;">
+                    <!-- Populated dynamically -->
+                  </select>
+                </div>
+                <div class="form-group-workspace">
+                  <label for="task-title">Task Name</label>
+                  <input type="text" id="task-title" class="input-control-workspace" placeholder="e.g. Refactor API controllers" required style="padding: 0.55rem 0.75rem;">
+                </div>
+                <div class="form-group-workspace">
+                  <label for="task-desc">Description</label>
+                  <textarea id="task-desc" class="input-control-workspace" rows="3" placeholder="Scope details..." required style="resize: vertical; padding: 0.55rem 0.75rem; font-family: inherit; font-size: 0.88rem;"></textarea>
+                </div>
+                <div class="form-group-workspace">
+                  <label for="task-priority">Priority</label>
+                  <select id="task-priority" class="input-control-workspace" required style="padding: 0.55rem 0.75rem;">
+                    <option value="low">Low Priority</option>
+                    <option value="medium">Medium Priority</option>
+                    <option value="high">High Priority</option>
+                  </select>
+                </div>
+                <div class="form-group-workspace">
+                  <label for="task-deadline">Deadline Date</label>
+                  <input type="date" id="task-deadline" class="input-control-workspace" required style="padding: 0.55rem 0.75rem;">
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1.5rem; font-weight: 700; padding: 0.6rem;">Dispatch Task</button>
+              </form>
+            </div>
+
+            <!-- Right: Tasks Table -->
+            <div class="table-responsive-admin">
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>Task Name</th>
+                    <th>Assignee</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th>Progress</th>
+                    <th>Attachments</th>
+                    <th style="text-align: center;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="tasks-table-body">
+                  <!-- Loaded dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Leave Requests Panel -->
+        <div id="tab-content-leaves" class="tab-panel-admin" style="display: none;">
+          <div class="table-responsive-admin">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Employee</th>
+                  <th>Leave Type</th>
+                  <th>Start Date</th>
+                  <th>End Date</th>
+                  <th style="width: 30%;">Reason</th>
+                  <th>Status</th>
+                  <th style="text-align: center;">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="leaves-table-body">
+                <!-- Loaded dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Attendance Management Panel -->
+        <div id="tab-content-attendance" class="tab-panel-admin" style="display: none;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 1rem;">
+            <div>
+              <h3 style="margin: 0; font-size: 1.1rem; color: var(--deep-navy);">Employee Attendance &amp; Shift Logs</h3>
+              <p style="margin: 0.2rem 0 0 0; font-size: 0.8rem; color: var(--text-muted);">Monitor employee punch-in / punch-out events across daily sessions.</p>
+            </div>
+            <button id="admin-export-attendance-btn" class="btn btn-primary" style="font-weight: 700; font-size: 0.85rem; padding: 0.55rem 1.25rem; display: flex; align-items: center; gap: 0.5rem; background:#10b981; border-color:#10b981;">
+              <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+              Export Attendance Report (CSV)
+            </button>
+          </div>
+
+          <!-- Official Shift Policy Banner -->
+          <div style="background: rgba(108, 59, 255, 0.04); border: 1px solid rgba(108, 59, 255, 0.15); border-radius: 14px; padding: 1.25rem; margin-bottom: 1.5rem;">
+            <h4 style="margin: 0 0 0.75rem 0; font-size: 0.9rem; font-weight: 700; color: var(--primary-purple); display: flex; align-items: center; gap: 0.5rem;">
+              <i class="fa-solid fa-business-time"></i> Official Daily Shift Schedule &amp; Break Rules
+            </h4>
+            <div class="shift-policy-grid">
+              <div style="background: var(--card-bg); padding: 0.6rem 0.8rem; border-radius: 8px; border: 1px solid var(--border-color);">
+                <strong style="color:var(--text-color);">Session 1:</strong> 10:00 AM ➔ 11:15 AM
+              </div>
+              <div style="background: rgba(245, 158, 11, 0.1); padding: 0.6rem 0.8rem; border-radius: 8px; border: 1px solid rgba(245, 158, 11, 0.2); color: #d97706;">
+                <strong>Tea Break 1:</strong> 11:16 AM – 11:30 AM
+              </div>
+              <div style="background: var(--card-bg); padding: 0.6rem 0.8rem; border-radius: 8px; border: 1px solid var(--border-color);">
+                <strong style="color:var(--text-color);">Session 2:</strong> 11:31 AM ➔ 01:00 PM
+              </div>
+              <div style="background: rgba(245, 158, 11, 0.1); padding: 0.6rem 0.8rem; border-radius: 8px; border: 1px solid rgba(245, 158, 11, 0.2); color: #d97706;">
+                <strong>Lunch Break:</strong> 01:01 PM – 02:15 PM
+              </div>
+              <div style="background: var(--card-bg); padding: 0.6rem 0.8rem; border-radius: 8px; border: 1px solid var(--border-color);">
+                <strong style="color:var(--text-color);">Session 3:</strong> 02:16 PM ➔ 03:30 PM
+              </div>
+              <div style="background: rgba(245, 158, 11, 0.1); padding: 0.6rem 0.8rem; border-radius: 8px; border: 1px solid rgba(245, 158, 11, 0.2); color: #d97706;">
+                <strong>Tea Break 2:</strong> 03:31 PM – 03:45 PM
+              </div>
+              <div style="background: var(--card-bg); padding: 0.6rem 0.8rem; border-radius: 8px; border: 1px solid var(--border-color);">
+                <strong style="color:var(--text-color);">Session 4:</strong> 03:46 PM ➔ 05:00 PM
+              </div>
+            </div>
+          </div>
+
+          <div class="table-responsive-admin">
+            <table class="admin-table">
+              <thead>
+                <tr>
+                  <th>Employee</th>
+                  <th>Date</th>
+                  <th>Shift / Session</th>
+                  <th>Punch In</th>
+                  <th>Punch Out</th>
+                  <th>Duration</th>
+                </tr>
+              </thead>
+              <tbody id="attendance-table-body">
+                <!-- Loaded dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Client Management Panel -->
+        <div id="tab-content-clients" class="tab-panel-admin" style="display: none;">
+          <!-- Client Summary Strip -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.9rem; margin-bottom: 1.5rem;">
+            <div style="background: rgba(108, 59, 255, 0.07); border: 1px solid rgba(108, 59, 255, 0.2); border-radius: 12px; padding: 0.9rem 1rem;">
+              <div style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; color: var(--primary-purple);">Total Clients</div>
+              <div id="clients-kpi-total" style="font-size: 1.4rem; font-weight: 800; color: var(--deep-navy); margin-top: 2px;">0</div>
+            </div>
+            <div style="background: rgba(14, 165, 233, 0.08); border: 1px solid rgba(14, 165, 233, 0.2); border-radius: 12px; padding: 0.9rem 1rem;">
+              <div style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; color: #0284c7;">Active Projects</div>
+              <div id="clients-kpi-active" style="font-size: 1.4rem; font-weight: 800; color: #0284c7; margin-top: 2px;">0</div>
+            </div>
+            <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.2); border-radius: 12px; padding: 0.9rem 1rem;">
+              <div style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; color: #059669;">Total Billed / Paid</div>
+              <div id="clients-kpi-paid" style="font-size: 1.4rem; font-weight: 800; color: #059669; margin-top: 2px;">₹0</div>
+            </div>
+            <div style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.2); border-radius: 12px; padding: 0.9rem 1rem;">
+              <div style="font-size: 0.74rem; font-weight: 700; text-transform: uppercase; color: #d97706;">Pending Balance</div>
+              <div id="clients-kpi-pending" style="font-size: 1.4rem; font-weight: 800; color: #d97706; margin-top: 2px;">₹0</div>
+            </div>
+          </div>
+
+          <div class="admin-split-grid">
+            <!-- Left: Add/Edit Client Form -->
+            <div class="panel-card-glass" style="padding: 1.5rem; background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 16px;">
+              <h3 id="client-form-title" style="margin-top: 0; color: var(--deep-navy); font-size: 1.15rem; margin-bottom: 1.25rem;">Register New Client</h3>
+              <form id="admin-client-form">
+                <input type="hidden" id="client-edit-id">
+                <div class="form-group-workspace">
+                  <label for="client-name">Client Name</label>
+                  <input type="text" id="client-name" class="input-control-workspace" placeholder="e.g. John Doe" required style="padding: 0.55rem 0.75rem;">
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
+                  <div class="form-group-workspace">
+                    <label for="client-company">Company</label>
+                    <input type="text" id="client-company" class="input-control-workspace" placeholder="e.g. Acme Corp" required style="padding: 0.55rem 0.75rem;">
+                  </div>
+                  <div class="form-group-workspace">
+                    <label for="client-phone">Phone Number</label>
+                    <input type="text" id="client-phone" class="input-control-workspace" placeholder="e.g. +91 98765 43210" style="padding: 0.55rem 0.75rem;">
+                  </div>
+                </div>
+                <div class="form-group-workspace">
+                  <label for="client-email">Email Address</label>
+                  <input type="email" id="client-email" class="input-control-workspace" placeholder="e.g. john@acme.com" required style="padding: 0.55rem 0.75rem;">
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
+                  <div class="form-group-workspace">
+                    <label for="client-username">Username</label>
+                    <input type="text" id="client-username" class="input-control-workspace" placeholder="e.g. acme_john" required style="padding: 0.55rem 0.75rem;">
+                  </div>
+                  <div class="form-group-workspace">
+                    <label for="client-password">Access Password</label>
+                    <input type="text" id="client-password" class="input-control-workspace" placeholder="e.g. pass123" required style="padding: 0.55rem 0.75rem;">
+                  </div>
+                </div>
+                <div class="form-group-workspace">
+                  <label for="client-project-title">Project Title</label>
+                  <input type="text" id="client-project-title" class="input-control-workspace" placeholder="e.g. E-Commerce Platform" required style="padding: 0.55rem 0.75rem;">
+                </div>
+                <div class="form-group-workspace">
+                  <label for="client-project-desc">Project Description</label>
+                  <textarea id="client-project-desc" class="input-control-workspace" rows="2" placeholder="Describe the project scope..." required style="resize: vertical; padding: 0.55rem 0.75rem; font-family: inherit; font-size: 0.88rem;"></textarea>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
+                  <div class="form-group-workspace">
+                    <label for="client-status">Project Status</label>
+                    <select id="client-status" class="input-control-workspace" style="padding: 0.55rem 0.75rem;">
+                      <option value="Planning">Planning</option>
+                      <option value="In Progress">In Progress</option>
+                      <option value="Under Review">Under Review</option>
+                      <option value="Completed">Completed</option>
+                      <option value="On Hold">On Hold</option>
+                    </select>
+                  </div>
+                  <div class="form-group-workspace">
+                    <label for="client-progress">Progress (%)</label>
+                    <input type="number" id="client-progress" class="input-control-workspace" min="0" max="100" value="0" style="padding: 0.55rem 0.75rem;">
+                  </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
+                  <div class="form-group-workspace">
+                    <label for="client-budget">Contract Value (₹)</label>
+                    <input type="number" id="client-budget" class="input-control-workspace" min="0" step="0.01" placeholder="25000" style="padding: 0.55rem 0.75rem;">
+                  </div>
+                  <div class="form-group-workspace">
+                    <label for="client-paid">Amount Paid (₹)</label>
+                    <input type="number" id="client-paid" class="input-control-workspace" min="0" step="0.01" placeholder="12500" style="padding: 0.55rem 0.75rem;">
+                  </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
+                  <div class="form-group-workspace">
+                    <label for="client-payment-status">Payment Status</label>
+                    <select id="client-payment-status" class="input-control-workspace" style="padding: 0.55rem 0.75rem;">
+                      <option value="Pending">Pending</option>
+                      <option value="Partial">Partial</option>
+                      <option value="Paid">Paid</option>
+                    </select>
+                  </div>
+                  <div class="form-group-workspace">
+                    <label for="client-deadline">Target Deadline</label>
+                    <input type="date" id="client-deadline" class="input-control-workspace" style="padding: 0.55rem 0.75rem;">
+                  </div>
+                </div>
+                <div class="form-group-workspace">
+                  <label for="client-assignee">Assign Employee</label>
+                  <select id="client-assignee" class="input-control-workspace" required style="padding: 0.55rem 0.75rem;">
+                    <option value="">-- Choose Employee --</option>
+                  </select>
+                </div>
+                <div style="display: flex; gap: 0.5rem; margin-top: 1.5rem;">
+                  <button type="button" class="btn btn-secondary" id="btn-client-form-clear" style="padding: 0.5rem 0.85rem; font-size: 0.85rem; flex: 1;">Clear</button>
+                  <button type="submit" class="btn btn-primary" id="btn-client-form-save" style="padding: 0.5rem 1.15rem; font-size: 0.85rem; flex: 2;">Save Client</button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Right: Clients Table -->
+            <div class="table-responsive-admin">
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>Client (User)</th>
+                    <th>Company &amp; Contact</th>
+                    <th>Project &amp; Progress</th>
+                    <th>Billing &amp; Status</th>
+                    <th>Orders (Cards)</th>
+                    <th>Assignee</th>
+                    <th style="text-align: center;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="clients-table-body">
+                  <!-- Loaded dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Trainer Management Panel -->
+        <div id="tab-content-trainers" class="tab-panel-admin" style="display: none;">
+          <div class="admin-split-grid">
+            <!-- Left: Add/Edit Trainer Form -->
+            <div class="panel-card-glass" style="padding: 1.5rem; background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 16px;">
+              <h3 id="trainer-form-title" style="margin-top: 0; color: var(--deep-navy); font-size: 1.15rem; margin-bottom: 1.25rem;">Register New Trainer</h3>
+              <form id="admin-trainer-form">
+                <input type="hidden" id="trainer-edit-id">
+                <div class="form-group-workspace">
+                  <label for="trainer-reg-name">Trainer Name</label>
+                  <input type="text" id="trainer-reg-name" class="input-control-workspace" placeholder="e.g. Lead Instructor" required style="padding: 0.55rem 0.75rem;">
+                </div>
+                <div class="form-group-workspace">
+                  <label for="trainer-reg-username">Username</label>
+                  <input type="text" id="trainer-reg-username" class="input-control-workspace" placeholder="e.g. trainer" required style="padding: 0.55rem 0.75rem;">
+                </div>
+                <div class="form-group-workspace">
+                  <label for="trainer-reg-password">Access Password</label>
+                  <input type="text" id="trainer-reg-password" class="input-control-workspace" placeholder="e.g. trainer123" required style="padding: 0.55rem 0.75rem;">
+                </div>
+                <div class="form-group-workspace">
+                  <label for="trainer-reg-specialization">Specialization</label>
+                  <input type="text" id="trainer-reg-specialization" class="input-control-workspace" placeholder="e.g. React, Algorithms, Architecture" required style="padding: 0.55rem 0.75rem;">
+                </div>
+                <div style="display: flex; gap: 0.5rem; margin-top: 1.5rem;">
+                  <button type="button" class="btn btn-secondary" id="btn-trainer-form-clear" style="padding: 0.5rem 0.85rem; font-size: 0.85rem; flex: 1;">Clear</button>
+                  <button type="submit" class="btn btn-primary" id="btn-trainer-form-save" style="padding: 0.5rem 1.15rem; font-size: 0.85rem; flex: 2;">Save Trainer</button>
+                </div>
+              </form>
+            </div>
+
+            <!-- Right: Trainers Table -->
+            <div class="table-responsive-admin">
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>Trainer Name</th>
+                    <th>Specialization</th>
+                    <th>Username</th>
+                    <th>Password</th>
+                    <th style="text-align: center;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="trainers-table-body">
+                  <!-- Loaded dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lead Generation & Follow-Ups Panel -->
+        <div id="tab-content-leads" class="tab-panel-admin" style="display: none;">
+          <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem;">
+            <div style="display: grid; grid-template-columns: repeat(3, minmax(150px, 1fr)); gap: 0.85rem; flex: 1;">
+              <div style="background: rgba(108, 59, 255, 0.07); border: 1px solid rgba(108, 59, 255, 0.2); border-radius: 12px; padding: 0.85rem 1rem;">
+                <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--primary-purple);">Total Leads</div>
+                <div id="leads-kpi-total" style="font-size: 1.35rem; font-weight: 800; color: var(--deep-navy); margin-top: 2px;">0</div>
+              </div>
+              <div style="background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.2); border-radius: 12px; padding: 0.85rem 1rem;">
+                <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: #d97706;">Follow-Ups Active</div>
+                <div id="leads-kpi-followup" style="font-size: 1.35rem; font-weight: 800; color: #d97706; margin-top: 2px;">0</div>
+              </div>
+              <div style="background: rgba(16, 185, 129, 0.08); border: 1px solid rgba(16, 185, 129, 0.2); border-radius: 12px; padding: 0.85rem 1rem;">
+                <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: #059669;">Qualified / Won</div>
+                <div id="leads-kpi-won" style="font-size: 1.35rem; font-weight: 800; color: #059669; margin-top: 2px;">0</div>
+              </div>
+            </div>
+
+            <div style="min-width: 240px;">
+              <label for="leads-filter-employee" style="display: block; font-size: 0.75rem; font-weight: 700; color: var(--text-muted); margin-bottom: 0.3rem;">Filter by Employee</label>
+              <select id="leads-filter-employee" class="admin-input" onchange="triggerTabSyncListener()" style="padding: 0.5rem 0.75rem;">
+                <option value="">All Employees</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="admin-split-grid">
+            <div class="panel-card-glass" style="padding: 1.5rem; background: rgba(255,255,255,0.03); border: 1px solid var(--border-color); border-radius: 16px;">
+              <h3 id="lead-form-title" style="margin-top: 0; color: var(--deep-navy); font-size: 1.15rem; margin-bottom: 1.1rem;">Add / Assign Lead</h3>
+              <form id="admin-lead-form">
+                <input type="hidden" id="lead-edit-id">
+                <div class="form-group-workspace">
+                  <label for="lead-assignee">Assign to Employee</label>
+                  <select id="lead-assignee" class="input-control-workspace" required style="padding: 0.55rem 0.75rem;">
+                    <option value="">-- Choose Employee --</option>
+                  </select>
+                </div>
+                <div class="form-group-workspace">
+                  <label for="lead-name">Lead / Contact Name</label>
+                  <input type="text" id="lead-name" class="input-control-workspace" placeholder="e.g. Priya Sharma" required style="padding: 0.55rem 0.75rem;">
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
+                  <div class="form-group-workspace">
+                    <label for="lead-company">Company</label>
+                    <input type="text" id="lead-company" class="input-control-workspace" placeholder="e.g. FinTech Co" style="padding: 0.55rem 0.75rem;">
+                  </div>
+                  <div class="form-group-workspace">
+                    <label for="lead-phone">Phone</label>
+                    <input type="text" id="lead-phone" class="input-control-workspace" placeholder="+91 98765 43210" required style="padding: 0.55rem 0.75rem;">
+                  </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
+                  <div class="form-group-workspace">
+                    <label for="lead-email">Email</label>
+                    <input type="email" id="lead-email" class="input-control-workspace" placeholder="priya@fintech.com" style="padding: 0.55rem 0.75rem;">
+                  </div>
+                  <div class="form-group-workspace">
+                    <label for="lead-source">Lead Source</label>
+                    <select id="lead-source" class="input-control-workspace" style="padding: 0.55rem 0.75rem;">
+                      <option value="Cold Call">Cold Call</option>
+                      <option value="LinkedIn">LinkedIn</option>
+                      <option value="Website">Website</option>
+                      <option value="WhatsApp">WhatsApp</option>
+                      <option value="Referral">Referral</option>
+                      <option value="Event / Workshop">Event / Workshop</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-group-workspace">
+                  <label for="lead-service">Service Interested In</label>
+                  <input type="text" id="lead-service" class="input-control-workspace" placeholder="e.g. BI Dashboard / AI Automation" style="padding: 0.55rem 0.75rem;">
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;">
+                  <div class="form-group-workspace">
+                    <label for="lead-status">Stage / Status</label>
+                    <select id="lead-status" class="input-control-workspace" style="padding: 0.55rem 0.75rem;">
+                      <option value="New">New</option>
+                      <option value="Contacted">Contacted</option>
+                      <option value="Follow-Up">Follow-Up</option>
+                      <option value="Qualified">Qualified</option>
+                      <option value="Proposal Sent">Proposal Sent</option>
+                      <option value="Won">Won</option>
+                      <option value="Lost">Lost</option>
+                    </select>
+                  </div>
+                  <div class="form-group-workspace">
+                    <label for="lead-followup-date">Next Follow-Up Date</label>
+                    <input type="date" id="lead-followup-date" class="input-control-workspace" style="padding: 0.55rem 0.75rem;">
+                  </div>
+                </div>
+                <div class="form-group-workspace">
+                  <label for="lead-notes">Follow-Up Notes</label>
+                  <textarea id="lead-notes" class="input-control-workspace" rows="2" placeholder="Call summary, next action..." style="resize: vertical; padding: 0.55rem 0.75rem; font-family: inherit; font-size: 0.88rem;"></textarea>
+                </div>
+                <div style="display: flex; gap: 0.5rem; margin-top: 1.25rem;">
+                  <button type="button" class="btn btn-secondary" id="btn-lead-form-clear" style="padding: 0.5rem 0.85rem; font-size: 0.85rem; flex: 1;">Clear</button>
+                  <button type="submit" class="btn btn-primary" id="btn-lead-form-save" style="padding: 0.5rem 1.15rem; font-size: 0.85rem; flex: 2;">Save Lead</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="table-responsive-admin">
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>Lead &amp; Contact</th>
+                    <th>Company &amp; Source</th>
+                    <th>Status &amp; Follow-Up</th>
+                    <th>Latest Notes</th>
+                    <th>Assigned Employee</th>
+                    <th style="text-align: center;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="leads-table-body">
+                  <!-- Loaded dynamically -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quotation Generator Panel -->
+        <div id="tab-content-quotation" class="tab-panel-admin" style="display: none;">
+          <div style="margin-bottom: 1.25rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+            <div>
+              <h3 style="margin: 0; font-size: 1.25rem; color: var(--deep-navy);">InsightFlux Quotation Generator</h3>
+              <p style="margin: 0.2rem 0 0 0; font-size: 0.85rem; color: var(--text-muted);">Create branded client quotations with the InsightFlux Analytics logo and download as PDF.</p>
+            </div>
+            <div style="display: flex; gap: 0.75rem;">
+              <button type="button" onclick="downloadQuotationPDF()" class="btn btn-primary" style="border-radius: 10px; font-weight: 700; display: inline-flex; align-items: center; gap: 0.5rem;">
+                Download PDF
+              </button>
+              <button type="button" onclick="printQuotation()" class="btn-outline-admin" style="border-radius: 10px; font-weight: 600;">
+                Print
+              </button>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: minmax(320px, 1fr) minmax(360px, 1.25fr); gap: 1.5rem; align-items: start;">
+            <!-- Quotation Input Form -->
+            <div class="sub-panel-card">
+              <form id="quotation-form" onsubmit="event.preventDefault(); renderQuotationPreview();">
+                <!-- Editable Company Branding -->
+                <div style="background: rgba(108, 59, 255, 0.04); border: 1px solid rgba(108, 59, 255, 0.15); border-radius: 10px; padding: 0.9rem; margin-bottom: 1rem;">
+                  <div style="font-size: 0.8rem; font-weight: 700; text-transform: uppercase; color: var(--primary-purple); margin-bottom: 0.65rem;">Company Branding</div>
+                  <div class="form-group-admin" style="margin-bottom: 0.75rem;">
+                    <label>Company Logo (Upload to Replace)</label>
+                    <div style="display: flex; gap: 0.5rem; align-items: center;">
+                      <input type="file" id="qt-logo-file" accept="image/*" class="admin-input" onchange="handleQuotationLogoUpload(event)" style="padding: 0.4rem 0.6rem; font-size: 0.8rem; flex: 1;">
+                      <button type="button" onclick="resetQuotationLogo()" class="action-btn-admin" style="padding: 0.45rem 0.65rem; font-size: 0.75rem; white-space: nowrap;">Reset</button>
+                    </div>
+                  </div>
+                  <div class="form-group-admin" style="margin-bottom: 0.75rem;">
+                    <label>Company Name</label>
+                    <input type="text" id="qt-company-name" class="admin-input" value="InsightFlux Analytics" oninput="renderQuotationPreview()">
+                  </div>
+                  <div class="form-group-admin" style="margin-bottom: 0.75rem;">
+                    <label>Description / Tagline</label>
+                    <input type="text" id="qt-company-desc" class="admin-input" value="Data Analytics • AI Solutions • Corporate Training" oninput="renderQuotationPreview()">
+                  </div>
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                    <div class="form-group-admin" style="margin-bottom: 0;">
+                      <label>Email ID</label>
+                      <input type="email" id="qt-company-email" class="admin-input" value="contact@insightfluxanalytics.com" oninput="renderQuotationPreview()">
+                    </div>
+                    <div class="form-group-admin" style="margin-bottom: 0;">
+                      <label>Website Name</label>
+                      <input type="text" id="qt-company-website" class="admin-input" value="www.insightfluxanalytics.com" oninput="renderQuotationPreview()">
+                    </div>
+                  </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                  <div class="form-group-admin">
+                    <label>Quotation #</label>
+                    <input type="text" id="qt-number" class="admin-input" required>
+                  </div>
+                  <div class="form-group-admin">
+                    <label>Currency</label>
+                    <select id="qt-currency" class="admin-input" onchange="renderQuotationPreview()">
+                      <option value="₹">INR (₹)</option>
+                      <option value="$">USD ($)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                  <div class="form-group-admin">
+                    <label>Issue Date</label>
+                    <input type="date" id="qt-date" class="admin-input" onchange="renderQuotationPreview()" required>
+                  </div>
+                  <div class="form-group-admin">
+                    <label>Valid Until</label>
+                    <input type="date" id="qt-valid" class="admin-input" onchange="renderQuotationPreview()" required>
+                  </div>
+                </div>
+
+                <div class="form-group-admin">
+                  <label>Client / Company Name</label>
+                  <input type="text" id="qt-client-name" class="admin-input" placeholder="e.g., Acme Corp / Rajesh Kumar" oninput="renderQuotationPreview()" required>
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                  <div class="form-group-admin">
+                    <label>Client Email</label>
+                    <input type="email" id="qt-client-email" class="admin-input" placeholder="client@company.com" oninput="renderQuotationPreview()">
+                  </div>
+                  <div class="form-group-admin">
+                    <label>Client Phone</label>
+                    <input type="text" id="qt-client-phone" class="admin-input" placeholder="+91 98765 43210" oninput="renderQuotationPreview()">
+                  </div>
+                </div>
+
+                <div class="form-group-admin">
+                  <label>Client Address</label>
+                  <input type="text" id="qt-client-address" class="admin-input" placeholder="City, State, Country" oninput="renderQuotationPreview()">
+                </div>
+
+                <!-- Dynamic Line Items -->
+                <div style="margin: 1rem 0 0.5rem; display: flex; justify-content: space-between; align-items: center;">
+                  <label style="font-size: 0.85rem; font-weight: 700; color: var(--deep-navy);">Services / Line Items</label>
+                  <button type="button" onclick="addQuotationItem()" class="action-btn-admin" style="background: rgba(108, 59, 255, 0.1); color: var(--primary-purple); border-color: rgba(108, 59, 255, 0.25); font-weight: 600;">+ Add Item</button>
+                </div>
+                <div id="qt-items-container" style="display: flex; flex-direction: column; gap: 0.6rem; margin-bottom: 1rem;">
+                  <!-- Item rows injected by JS -->
+                </div>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+                  <div class="form-group-admin">
+                    <label>GST / Tax (%)</label>
+                    <input type="number" id="qt-tax" class="admin-input" value="18" min="0" max="100" step="0.1" oninput="renderQuotationPreview()">
+                  </div>
+                  <div class="form-group-admin">
+                    <label>Discount Amount</label>
+                    <input type="number" id="qt-discount" class="admin-input" value="0" min="0" step="0.01" oninput="renderQuotationPreview()">
+                  </div>
+                </div>
+
+                <div class="form-group-admin">
+                  <label>Terms & Notes</label>
+                  <textarea id="qt-notes" class="admin-input" rows="3" oninput="renderQuotationPreview()">1. 50% advance payment upon project confirmation; 50% upon final delivery.
+2. This quotation is valid for 15 days from the issue date.
+3. All analytics deliverables include 14 days of post-delivery support.</textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="width: 100%; border-radius: 10px; font-weight: 700;">Update Quotation Preview</button>
+              </form>
+            </div>
+
+            <!-- Live Branded Quotation Preview -->
+            <div style="background: #e2e8f0; padding: 1.25rem; border-radius: 16px; overflow-x: auto;">
+              <div id="quotation-preview-sheet" style="background: #ffffff; color: #0f172a; padding: 2.25rem; border-radius: 8px; box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12); min-width: 580px; font-family: 'Lexend', Arial, sans-serif;">
+                <!-- Header -->
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #002147; padding-bottom: 1.25rem; margin-bottom: 1.5rem;">
+                  <div style="display: flex; align-items: center; gap: 0.9rem;">
+                    <img id="qt-logo-img" src="assets/logo.jpeg" alt="InsightFlux Analytics Logo" style="height: 58px; width: auto; border-radius: 8px; object-fit: contain;">
+                    <div>
+                      <div id="prev-qt-company-name" style="font-size: 1.02rem; font-weight: 800; color: #002147; letter-spacing: -0.02em; white-space: nowrap;">InsightFlux Analytics</div>
+                      <div id="prev-qt-company-desc" style="font-size: 0.76rem; color: #475569; margin-top: 2px;">Data Analytics • AI Solutions • Corporate Training</div>
+                      <div id="prev-qt-company-contact" style="font-size: 0.72rem; color: #64748b; margin-top: 2px;">contact@insightfluxanalytics.com | www.insightfluxanalytics.com</div>
+                    </div>
+                  </div>
+                  <div style="text-align: right;">
+                    <div style="font-size: 1.5rem; font-weight: 800; color: #6C3BFF; letter-spacing: 0.06em;">QUOTATION</div>
+                    <div style="font-size: 0.82rem; color: #334155; margin-top: 4px;"><strong>Quote #:</strong> <span id="prev-qt-number">QT-2026-001</span></div>
+                    <div style="font-size: 0.8rem; color: #475569;"><strong>Date:</strong> <span id="prev-qt-date">-</span></div>
+                    <div style="font-size: 0.8rem; color: #475569;"><strong>Valid Until:</strong> <span id="prev-qt-valid">-</span></div>
+                  </div>
+                </div>
+
+                <!-- Client Info -->
+                <div style="background: #f8fafc; border-left: 4px solid #6C3BFF; padding: 0.9rem 1.1rem; border-radius: 6px; margin-bottom: 1.5rem;">
+                  <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: #64748b; letter-spacing: 0.06em;">Quotation Prepared For</div>
+                  <div id="prev-qt-client-name" style="font-size: 1.05rem; font-weight: 700; color: #002147; margin-top: 3px;">Client Name</div>
+                  <div id="prev-qt-client-contact" style="font-size: 0.82rem; color: #475569; margin-top: 3px;"></div>
+                  <div id="prev-qt-client-address" style="font-size: 0.82rem; color: #475569; margin-top: 2px;"></div>
+                </div>
+
+                <!-- Line Items Table -->
+                <table style="width: 100%; border-collapse: collapse; margin-bottom: 1.25rem; font-size: 0.85rem;">
+                  <thead>
+                    <tr style="background: #002147; color: #ffffff;">
+                      <th style="padding: 0.65rem 0.75rem; text-align: left; border-radius: 4px 0 0 0;">#</th>
+                      <th style="padding: 0.65rem 0.75rem; text-align: left;">Service / Description</th>
+                      <th style="padding: 0.65rem 0.75rem; text-align: center;">Qty</th>
+                      <th style="padding: 0.65rem 0.75rem; text-align: right;">Unit Price</th>
+                      <th style="padding: 0.65rem 0.75rem; text-align: right; border-radius: 0 4px 0 0;">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody id="prev-qt-items-body">
+                    <!-- Rendered dynamically -->
+                  </tbody>
+                </table>
+
+                <!-- Totals -->
+                <div style="display: flex; justify-content: flex-end; margin-bottom: 1.5rem;">
+                  <div style="width: 260px; font-size: 0.85rem;">
+                    <div style="display: flex; justify-content: space-between; padding: 0.35rem 0; color: #475569;">
+                      <span>Subtotal:</span>
+                      <strong id="prev-qt-subtotal">₹0.00</strong>
+                    </div>
+                    <div id="prev-qt-discount-row" style="display: flex; justify-content: space-between; padding: 0.35rem 0; color: #059669;">
+                      <span>Discount:</span>
+                      <strong id="prev-qt-discount">-₹0.00</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; padding: 0.35rem 0; color: #475569;">
+                      <span>Tax / GST (<span id="prev-qt-tax-rate">18</span>%):</span>
+                      <strong id="prev-qt-tax-amt">₹0.00</strong>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; padding: 0.6rem 0.75rem; margin-top: 0.4rem; background: #002147; color: #ffffff; border-radius: 6px; font-size: 1rem;">
+                      <span>Total:</span>
+                      <strong id="prev-qt-total">₹0.00</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Terms & Footer -->
+                <div style="border-top: 1px solid #e2e8f0; padding-top: 1rem; display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5rem;">
+                  <div style="flex: 1;">
+                    <div style="font-size: 0.75rem; font-weight: 700; text-transform: uppercase; color: #002147; margin-bottom: 0.35rem;">Terms & Conditions</div>
+                    <div id="prev-qt-notes" style="font-size: 0.76rem; color: #475569; white-space: pre-line; line-height: 1.45;"></div>
+                  </div>
+                  <div style="text-align: center; min-width: 150px;">
+                    <div style="border-top: 1px solid #94a3b8; padding-top: 0.4rem; font-size: 0.78rem; font-weight: 700; color: #002147;">Authorized Signatory</div>
+                    <div id="prev-qt-signatory-company" style="font-size: 0.72rem; color: #64748b;">InsightFlux Analytics</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // --- DOM Elements ---
+    const loginScreen = document.getElementById('admin-login-screen');
+    const dashboardScreen = document.getElementById('admin-dashboard-screen');
+    const loginForm = document.getElementById('admin-login-form');
+    const loginError = document.getElementById('login-error-msg');
+    const logoutBtn = document.getElementById('admin-logout-btn');
+    const clearBtn = document.getElementById('admin-clear-btn');
+    const searchBox = document.getElementById('admin-search-box');
+    const themeToggle = document.getElementById('theme-toggle');
+
+    // EMS Specific Forms & Tables
+    const empForm = document.getElementById('admin-employee-form');
+    const empFormTitle = document.getElementById('employee-form-title');
+    const empFormSaveBtn = document.getElementById('btn-emp-form-save');
+    const empFormClearBtn = document.getElementById('btn-emp-form-clear');
+    const empEditId = document.getElementById('emp-edit-id');
+    const taskForm = document.getElementById('admin-task-form');
+    const taskAssigneeSelect = document.getElementById('task-assignee');
+    const exportAttendanceBtn = document.getElementById('admin-export-attendance-btn');
+
+    // Client Specific Forms & Tables
+    const clientForm = document.getElementById('admin-client-form');
+    const clientFormTitle = document.getElementById('client-form-title');
+    const clientFormSaveBtn = document.getElementById('btn-client-form-save');
+    const clientFormClearBtn = document.getElementById('btn-client-form-clear');
+    const clientEditId = document.getElementById('client-edit-id');
+    const clientAssigneeSelect = document.getElementById('client-assignee');
+
+    // Trainer Specific Forms & Tables
+    const trainerForm = document.getElementById('admin-trainer-form');
+    const trainerFormTitle = document.getElementById('trainer-form-title');
+    const trainerFormSaveBtn = document.getElementById('btn-trainer-form-save');
+    const trainerFormClearBtn = document.getElementById('btn-trainer-form-clear');
+    const trainerEditId = document.getElementById('trainer-edit-id');
+
+    // Database Reference
+    let db = null;
+    let currentActiveTab = "dashboard";
+    let filterQuery = "";
+    
+    // Live Snapshot unsubscribes
+    let activeListeners = {};
+
+    // Dashboard Charts & Finance State
+    let chartRevenueSpends = null;
+    let chartOperationsOverview = null;
+    let chartFinanceCategories = null;
+    let financeEntriesCache = [];
+    let operationsCounts = {
+      registrations: 0,
+      consulting: 0,
+      training: 0,
+      contacts: 0,
+      applications: 0,
+      employees: 0,
+      clients: 0
+    };
+
+    function formatINR(num) {
+      const val = Number(num) || 0;
+      const sign = val < 0 ? '-' : '';
+      return sign + '₹' + Math.abs(val).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    // Check Firebase hook
+    if (window.db) {
+      db = window.db;
+      console.log("Firebase database connected successfully (cached) in Admin Console.");
+    }
+
+    window.addEventListener('firebaseReady', (e) => {
+      db = e.detail.db;
+      console.log("Firebase database connected successfully in Admin Console.");
+      if (sessionStorage.getItem('admin_logged_in') === 'true') {
+        setupDatabaseListeners();
+      }
+    });
+
+    // --- Authentication Logic ---
+    function checkAuthState() {
+      const isLoggedIn = sessionStorage.getItem('admin_logged_in') === 'true';
+      if (isLoggedIn) {
+        loginScreen.style.display = 'none';
+        dashboardScreen.style.display = 'block';
+        document.body.classList.add('admin-panel-active');
+        if (db) {
+          setupDatabaseListeners();
+        } else {
+          console.log("Console loaded, waiting for Firestore link...");
+        }
+      } else {
+        loginScreen.style.display = 'flex';
+        dashboardScreen.style.display = 'none';
+        document.body.classList.remove('admin-panel-active');
+        unsubscribeAll();
+      }
+    }
+
+    loginForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const userVal = document.getElementById('admin-username').value.trim();
+      const passVal = document.getElementById('admin-password').value;
+
+      if (userVal === "sudharsan" && passVal === "Su@12345") {
+        sessionStorage.setItem('admin_logged_in', 'true');
+        loginError.style.display = 'none';
+        loginForm.reset();
+        checkAuthState();
+      } else {
+        loginError.style.display = 'block';
+        loginError.textContent = "Invalid username or password!";
+      }
+    });
+
+    logoutBtn.addEventListener('click', () => {
+      sessionStorage.removeItem('admin_logged_in');
+      checkAuthState();
+    });
+
+    // Unsubscribe from all active listeners
+    function unsubscribeAll() {
+      for (let key in activeListeners) {
+        if (typeof activeListeners[key] === 'function') {
+          activeListeners[key]();
+        }
+      }
+      activeListeners = {};
+    }
+
+    // Setup active listeners to sync dashboard widgets
+    function setupDatabaseListeners() {
+      unsubscribeAll();
+
+      // Render stats first
+      renderStatsCounters();
+      
+      // Setup persistent dropdown listener for employees
+      setupEmployeeDropdownListener();
+
+      // Start active listener on the current tab
+      triggerTabSyncListener();
+    }
+
+    function setupEmployeeDropdownListener() {
+      if (!db) return;
+      if (activeListeners['employees_dropdown']) activeListeners['employees_dropdown']();
+      activeListeners['employees_dropdown'] = db.collection('insightflux_employees')
+        .onSnapshot(snapshot => {
+          let dropdownHTML = '<option value="">-- Choose Employee --</option>';
+          snapshot.forEach(doc => {
+            const data = doc.data();
+            const name = data.name || doc.id;
+            dropdownHTML += `<option value="${doc.id}">${escapeHtml(name)} (${doc.id})</option>`;
+          });
+          if (taskAssigneeSelect) taskAssigneeSelect.innerHTML = dropdownHTML;
+          if (clientAssigneeSelect) clientAssigneeSelect.innerHTML = dropdownHTML;
+          const leadAssigneeSelect = document.getElementById('lead-assignee');
+          if (leadAssigneeSelect) leadAssigneeSelect.innerHTML = dropdownHTML;
+          const leadFilterSelect = document.getElementById('leads-filter-employee');
+          if (leadFilterSelect) {
+            const prevVal = leadFilterSelect.value;
+            let filterHTML = '<option value="">All Employees</option>';
+            snapshot.forEach(doc => {
+              const data = doc.data();
+              const name = data.name || doc.id;
+              filterHTML += `<option value="${doc.id}">${escapeHtml(name)} (${doc.id})</option>`;
+            });
+            leadFilterSelect.innerHTML = filterHTML;
+            leadFilterSelect.value = prevVal;
+          }
+        });
+    }
+
+    function renderStatsCounters() {
+      if (!db) return;
+      
+      // Real-time Firestore document counters
+      db.collection('insightflux_workshop_registrations').onSnapshot(snap => {
+        document.getElementById('stat-count-registrations').textContent = snap.size;
+        operationsCounts.registrations = snap.size;
+        renderOperationsChart();
+      });
+      db.collection('insightflux_contacts').onSnapshot(snap => {
+        document.getElementById('stat-count-contacts').textContent = snap.size;
+        operationsCounts.contacts = snap.size;
+        renderOperationsChart();
+      });
+      db.collection('insightflux_applications').onSnapshot(snap => {
+        document.getElementById('stat-count-applications').textContent = snap.size;
+        operationsCounts.applications = snap.size;
+        renderOperationsChart();
+      });
+      db.collection('insightflux_employees').onSnapshot(snap => {
+        document.getElementById('stat-count-employees').textContent = snap.size;
+        operationsCounts.employees = snap.size;
+        renderOperationsChart();
+      });
+      db.collection('insightflux_clients').onSnapshot(snap => {
+        document.getElementById('stat-count-clients').textContent = snap.size;
+        operationsCounts.clients = snap.size;
+        renderOperationsChart();
+      });
+      db.collection('insightflux_consulting_leads').onSnapshot(snap => {
+        const el = document.getElementById('stat-count-consulting');
+        if (el) el.textContent = snap.size;
+        operationsCounts.consulting = snap.size;
+        renderOperationsChart();
+      });
+      db.collection('insightflux_training_applications').onSnapshot(snap => {
+        const el = document.getElementById('stat-count-training');
+        if (el) el.textContent = snap.size;
+        operationsCounts.training = snap.size;
+        renderOperationsChart();
+      });
+
+      // Real-time Revenue & Spends Listener
+      if (activeListeners['finances_global']) activeListeners['finances_global']();
+      activeListeners['finances_global'] = db.collection('insightflux_finances')
+        .onSnapshot(snap => {
+          let list = [];
+          let totalRevenue = 0;
+          let totalSpends = 0;
+
+          snap.forEach(doc => {
+            const data = { id: doc.id, ...doc.data() };
+            list.push(data);
+            const amt = parseFloat(data.amount) || 0;
+            if ((data.type || '').toLowerCase() === 'revenue') {
+              totalRevenue += amt;
+            } else {
+              totalSpends += amt;
+            }
+          });
+
+          list.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0));
+          financeEntriesCache = list;
+
+          const netRevenue = totalRevenue - totalSpends;
+
+          const statRev = document.getElementById('stat-total-revenue');
+          const statSpd = document.getElementById('stat-total-spends');
+          const statNet = document.getElementById('stat-net-revenue');
+          if (statRev) statRev.textContent = formatINR(totalRevenue);
+          if (statSpd) statSpd.textContent = formatINR(totalSpends);
+          if (statNet) {
+            statNet.textContent = formatINR(netRevenue);
+            statNet.style.color = netRevenue >= 0 ? 'var(--primary-purple)' : '#dc2626';
+          }
+
+          const dashRev = document.getElementById('dash-revenue-val');
+          const dashSpd = document.getElementById('dash-spends-val');
+          const dashNet = document.getElementById('dash-net-val');
+          if (dashRev) dashRev.textContent = formatINR(totalRevenue);
+          if (dashSpd) dashSpd.textContent = formatINR(totalSpends);
+          if (dashNet) {
+            dashNet.textContent = formatINR(netRevenue);
+            dashNet.style.color = netRevenue >= 0 ? 'var(--primary-purple)' : '#dc2626';
+          }
+
+          renderFinanceTable();
+          renderFinanceCharts();
+        });
+    }
+
+    function triggerTabSyncListener() {
+      if (!db) return;
+      
+      const query = filterQuery;
+
+      // 1. Employee Directory Tab
+      if (currentActiveTab === "employees") {
+        if (activeListeners['employees']) activeListeners['employees']();
+        activeListeners['employees'] = db.collection('insightflux_employees')
+          .onSnapshot(snapshot => {
+            const tbody = document.getElementById('employees-table-body');
+            tbody.innerHTML = '';
+            
+            let employeeList = [];
+            let assigneeDropdownHTML = '<option value="">-- Choose Employee --</option>';
+
+            snapshot.forEach(doc => {
+              const emp = { id: doc.id, ...doc.data() };
+              employeeList.push(emp);
+              assigneeDropdownHTML += `<option value="${emp.id}">${emp.name || emp.id} (${emp.id})</option>`;
+            });
+
+            // Populate Task Assignee Select List
+            taskAssigneeSelect.innerHTML = assigneeDropdownHTML;
+
+            const filtered = employeeList.filter(e => 
+              (e.name || '').toLowerCase().includes(query) || 
+              (e.id || '').toLowerCase().includes(query) || 
+              (e.role || '').toLowerCase().includes(query)
+            );
+
+            if (filtered.length === 0) {
+              tbody.innerHTML = `<tr><td colspan="8" class="empty-state-box"><p>No employees registered.</p></td></tr>`;
+              return;
+            }
+
+            filtered.forEach(emp => {
+              const photoSrc = emp.profilePhoto || emp.photo || emp.avatarUrl || null;
+              const avatarLabel = emp.avatar || (emp.name || emp.id).substring(0, 2).toUpperCase();
+              const safeName = escapeHtml(emp.name || emp.id);
+              const safeRole = escapeHtml(emp.role || 'Employee');
+              const safeEmail = escapeHtml(emp.email || '');
+              
+              const avatarHTML = photoSrc ? `
+                <img src="${photoSrc}" alt="${safeName}" onclick="openPhotoPreviewModal('${safeName}', '${photoSrc}', '${safeRole}', '${safeEmail}', '${avatarLabel}')" title="Click to view full profile photo" style="width:36px; height:36px; border-radius:50%; object-fit:cover; border:2px solid var(--primary-purple); cursor:pointer; transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.15)'" onmouseout="this.style.transform='scale(1.0)'" />
+              ` : `
+                <span onclick="openPhotoPreviewModal('${safeName}', null, '${safeRole}', '${safeEmail}', '${avatarLabel}')" title="Click profile preview" style="background: linear-gradient(135deg, var(--primary-purple), var(--secondary-purple)); color:white; width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:0.8rem; cursor:pointer; transition:transform 0.2s;" onmouseover="this.style.transform='scale(1.15)'" onmouseout="this.style.transform='scale(1.0)'">${avatarLabel}</span>
+              `;
+
+              tbody.innerHTML += `
+                <tr style="border-bottom: 1px solid rgba(108, 59, 255, 0.05);">
+                  <td style="padding: 0.75rem 0.5rem;">${avatarHTML}</td>
+                  <td style="padding: 0.75rem 0.5rem;"><strong>${safeName}</strong></td>
+                  <td style="padding: 0.75rem 0.5rem; font-family:monospace; font-size:0.85rem;">${escapeHtml(emp.id)}</td>
+                  <td style="padding: 0.75rem 0.5rem; font-family:monospace; font-size:0.85rem; color:#858599;">••••••••</td>
+                  <td style="padding: 0.75rem 0.5rem;"><span style="background: rgba(108, 59, 255, 0.08); padding: 0.25rem 0.5rem; border-radius: 4px; color: var(--primary-purple); font-size: 0.8rem; font-weight: 600;">${safeRole}</span></td>
+                  <td style="padding: 0.75rem 0.5rem;"><a href="mailto:${safeEmail}" style="color: var(--primary-purple);">${safeEmail || 'N/A'}</a></td>
+                  <td style="padding: 0.75rem 0.5rem; color:var(--text-muted); font-size:0.8rem;">${escapeHtml(emp.joinDate || 'N/A')}</td>
+                  <td style="text-align: center; padding: 0.75rem 0.5rem;">
+                    <button class="action-btn-admin" onclick="editEmployee('${emp.id}')" style="margin-right: 0.5rem; background:rgba(108, 59, 255, 0.05); color:var(--primary-purple); border-color:rgba(108, 59, 255, 0.1);">Edit</button>
+                    <button class="action-btn-admin" onclick="deleteEmployee('${emp.id}')" style="background:rgba(239, 68, 68, 0.05); color:#EF4444; border-color:rgba(239, 68, 68, 0.1);">Delete</button>
+                  </td>
+                </tr>
+              `;
+            });
+          });
+      }
+
+      // 2. Task Management Tab
+      if (currentActiveTab === "tasks") {
+        if (activeListeners['tasks']) activeListeners['tasks']();
+        activeListeners['tasks'] = db.collection('insightflux_tasks')
+          .onSnapshot(snapshot => {
+            const tbody = document.getElementById('tasks-table-body');
+            tbody.innerHTML = '';
+            
+            let taskList = [];
+            snapshot.forEach(doc => {
+              taskList.push({ id: doc.id, ...doc.data() });
+            });
+
+            const filtered = taskList.filter(t => 
+              (t.title || '').toLowerCase().includes(query) || 
+              (t.desc || '').toLowerCase().includes(query) || 
+              (t.assignee || '').toLowerCase().includes(query)
+            );
+
+            if (filtered.length === 0) {
+              tbody.innerHTML = `<tr><td colspan="7" class="empty-state-box"><p>No tasks assigned.</p></td></tr>`;
+              return;
+            }
+
+            filtered.forEach(task => {
+              let priorityColor = '';
+              if (task.priority === 'low') priorityColor = 'background: rgba(16,185,129,0.12); color:#059669;';
+              else if (task.priority === 'medium') priorityColor = 'background: rgba(245,158,11,0.12); color:#d97706;';
+              else priorityColor = 'background: rgba(239,68,68,0.12); color:#dc2626;';
+
+              let statusColor = '';
+              if (task.status === 'todo') statusColor = 'color: #ef4444;';
+              else if (task.status === 'progress') statusColor = 'color: #f59e0b;';
+              else statusColor = 'color: #10b981;';
+
+              const attachmentsText = task.uploadedFiles && task.uploadedFiles.length > 0 ? task.uploadedFiles.join(', ') : 'None';
+
+              tbody.innerHTML += `
+                <tr style="border-bottom: 1px solid rgba(108, 59, 255, 0.05);">
+                  <td style="padding: 0.75rem 0.5rem; max-width:180px;"><strong title="${escapeHtml(task.desc)}">${escapeHtml(task.title)}</strong></td>
+                  <td style="padding: 0.75rem 0.5rem; font-weight:600; color:var(--deep-navy);">${escapeHtml(task.assignee)}</td>
+                  <td style="padding: 0.75rem 0.5rem;"><span style="font-size:0.72rem; font-weight:700; padding:0.2rem 0.5rem; border-radius:6px; text-transform:uppercase; ${priorityColor}">${task.priority}</span></td>
+                  <td style="padding: 0.75rem 0.5rem; font-weight:700; text-transform:capitalize; font-size:0.85rem; ${statusColor}">${task.status}</td>
+                  <td style="padding: 0.75rem 0.5rem;">
+                    <div style="background: rgba(0,0,0,0.1); height: 6px; border-radius: 3px; overflow:hidden; width: 100px; margin-bottom: 3px;">
+                      <div style="width: ${task.progress || 0}%; background: var(--primary-purple); height: 100%;"></div>
+                    </div>
+                    <span style="font-size: 0.75rem; color: var(--text-muted);">${task.progress || 0}% Complete</span>
+                  </td>
+                  <td style="padding: 0.75rem 0.5rem; font-size:0.78rem; color: #10b981; font-weight:600; max-width:120px; overflow:hidden; text-overflow:ellipsis;" title="${escapeHtml(attachmentsText)}">${escapeHtml(attachmentsText)}</td>
+                  <td style="text-align: center; padding: 0.75rem 0.5rem;"><button class="action-btn-admin" onclick="deleteTask('${task.id}')" style="background:rgba(239, 68, 68, 0.05); color:#EF4444; border-color:rgba(239, 68, 68, 0.1);">Delete</button></td>
+                </tr>
+              `;
+            });
+          });
+      }
+
+      // 3. Leave Requests Tab
+      if (currentActiveTab === "leaves") {
+        if (activeListeners['leaves']) activeListeners['leaves']();
+        activeListeners['leaves'] = db.collection('insightflux_leaves')
+          .onSnapshot(snapshot => {
+            const tbody = document.getElementById('leaves-table-body');
+            tbody.innerHTML = '';
+            
+            let leavesList = [];
+            snapshot.forEach(doc => {
+              leavesList.push({ id: doc.id, ...doc.data() });
+            });
+
+            // Sort pending first
+            leavesList.sort((a,b) => {
+              const aPending = (a.status || '').toLowerCase() === 'pending';
+              const bPending = (b.status || '').toLowerCase() === 'pending';
+              if (aPending && !bPending) return -1;
+              if (!aPending && bPending) return 1;
+              const aTime = a.timestamp?.seconds || a.createdAt?.seconds || 0;
+              const bTime = b.timestamp?.seconds || b.createdAt?.seconds || 0;
+              return bTime - aTime;
+            });
+
+            const filtered = leavesList.filter(l => 
+              (l.employeeName || '').toLowerCase().includes(query) || 
+              (l.username || '').toLowerCase().includes(query) || 
+              (l.leaveType || l.type || '').toLowerCase().includes(query) ||
+              (l.reason || '').toLowerCase().includes(query)
+            );
+
+            if (filtered.length === 0) {
+              tbody.innerHTML = `<tr><td colspan="7" class="empty-state-box"><p>No leave requests found.</p></td></tr>`;
+              return;
+            }
+
+            filtered.forEach(leave => {
+              const rawStatus = leave.status || 'Pending';
+              const statusLower = rawStatus.toLowerCase();
+              let badgeColor = '';
+              if (statusLower === 'pending') badgeColor = 'background: rgba(245,158,11,0.12); color:#d97706;';
+              else if (statusLower === 'approved') badgeColor = 'background: rgba(16,185,129,0.12); color:#059669;';
+              else badgeColor = 'background: rgba(239,68,68,0.12); color:#dc2626;';
+
+              const empDisplay = leave.employeeName || leave.username || 'Employee';
+              const typeDisplay = leave.leaveType || leave.type || 'Leave';
+              const safeId = escapeHtml(leave.id);
+
+              tbody.innerHTML += `
+                <tr style="border-bottom: 1px solid rgba(108, 59, 255, 0.05);">
+                  <td style="padding: 0.75rem 0.5rem;"><strong>${escapeHtml(empDisplay)}</strong> ${leave.username ? `<span style="font-size:0.75rem; color:var(--text-muted);">(${escapeHtml(leave.username)})</span>` : ''}</td>
+                  <td style="padding: 0.75rem 0.5rem; text-transform:capitalize; font-weight:600; color:var(--deep-navy);">${escapeHtml(typeDisplay)}</td>
+                  <td style="padding: 0.75rem 0.5rem; font-size:0.8rem; color:var(--text-muted);">${escapeHtml(leave.startDate)}</td>
+                  <td style="padding: 0.75rem 0.5rem; font-size:0.8rem; color:var(--text-muted);">${escapeHtml(leave.endDate)}</td>
+                  <td style="padding: 0.75rem 0.5rem; font-size:0.82rem; color:var(--text-muted); max-width:200px; white-space:normal; line-height:1.4;">${escapeHtml(leave.reason)}</td>
+                  <td style="padding: 0.75rem 0.5rem;"><span style="font-size:0.72rem; font-weight:700; padding:0.2rem 0.5rem; border-radius:6px; text-transform:uppercase; ${badgeColor}">${escapeHtml(rawStatus)}</span></td>
+                  <td style="text-align: center; padding: 0.75rem 0.5rem; white-space: nowrap;">
+                    ${statusLower === 'pending' ? `
+                      <button class="action-btn-admin" onclick="updateLeaveStatus('${safeId}', 'Approved')" style="margin-right: 0.4rem; background:rgba(16,185,129,0.1); color:#059669; border-color:rgba(16,185,129,0.25); font-weight:600;">Approve</button>
+                      <button class="action-btn-admin" onclick="updateLeaveStatus('${safeId}', 'Rejected')" style="background:rgba(239, 68, 68, 0.1); color:#dc2626; border-color:rgba(239, 68, 68, 0.25); font-weight:600;">Reject</button>
+                    ` : `
+                      <span style="font-size:0.8rem; color:var(--text-muted); margin-right:0.4rem;">Processed</span>
+                      <button class="action-btn-admin" onclick="deleteCloudRecord('insightflux_leaves', '${safeId}')" style="background:rgba(239, 68, 68, 0.05); color:#EF4444; border-color:rgba(239, 68, 68, 0.1); font-size:0.72rem;">Delete</button>
+                    `}
+                  </td>
+                </tr>
+              `;
+            });
+          });
+      }
+
+      // 4. Attendance Sheet Tab
+      if (currentActiveTab === "attendance") {
+        if (activeListeners['attendance']) activeListeners['attendance']();
+        activeListeners['attendance'] = db.collection('insightflux_attendance')
+          .onSnapshot(snapshot => {
+            const tbody = document.getElementById('attendance-table-body');
+            tbody.innerHTML = '';
+            
+            let attendanceLogs = [];
+            snapshot.forEach(doc => {
+              attendanceLogs.push({ id: doc.id, ...doc.data() });
+            });
+
+            attendanceLogs.sort((a,b) => new Date(b.date) - new Date(a.date));
+
+            const filtered = attendanceLogs.filter(log => 
+              (log.username || '').toLowerCase().includes(query) || 
+              (log.date || '').toLowerCase().includes(query)
+            );
+
+            if (filtered.length === 0) {
+              tbody.innerHTML = `<tr><td colspan="6" class="empty-state-box"><p>No attendance records logged.</p></td></tr>`;
+              return;
+            }
+
+            filtered.forEach(log => {
+              tbody.innerHTML += `
+                <tr style="border-bottom: 1px solid rgba(108, 59, 255, 0.05);">
+                  <td style="padding: 0.75rem 0.5rem; font-weight:600; color:var(--deep-navy);">${escapeHtml(log.username)}</td>
+                  <td style="padding: 0.75rem 0.5rem; color:var(--text-muted);">${log.date}</td>
+                  <td style="padding: 0.75rem 0.5rem; color:var(--primary-purple); font-weight:600;">${escapeHtml(log.session || 'General Shift')}</td>
+                  <td style="padding: 0.75rem 0.5rem; color:#10b981; font-weight:600;">${log.punchIn}</td>
+                  <td style="padding: 0.75rem 0.5rem; color:${log.punchOut ? '#ef4444' : '#ff9f0a'}; font-weight:600;">${log.punchOut || 'Active Session'}</td>
+                  <td style="padding: 0.75rem 0.5rem; color:var(--text-muted);">${log.duration || '--'}</td>
+                </tr>
+              `;
+            });
+          });
+      }
+
+      // 5. Workshop Registrations Tab
+      if (currentActiveTab === "registrations") {
+        if (activeListeners['registrations']) activeListeners['registrations']();
+        activeListeners['registrations'] = db.collection('insightflux_workshop_registrations')
+          .onSnapshot(snapshot => {
+            const tbody = document.getElementById('registrations-table-body');
+            tbody.innerHTML = '';
+            
+            let list = [];
+            snapshot.forEach(doc => {
+              list.push({ id: doc.id, ...doc.data() });
+            });
+
+            const filtered = list.filter(r => 
+              (r.name || '').toLowerCase().includes(query) || 
+              (r.email || '').toLowerCase().includes(query) || 
+              (r.company || '').toLowerCase().includes(query) || 
+              (r.eventName || '').toLowerCase().includes(query)
+            );
+
+            if (filtered.length === 0) {
+              tbody.innerHTML = `<tr><td colspan="7" class="empty-state-box"><p>No matching workshop registrations found.</p></td></tr>`;
+              return;
+            }
+
+            filtered.forEach(item => {
+              tbody.innerHTML += `
+                <tr style="border-bottom: 1px solid rgba(108, 59, 255, 0.05);">
+                  <td style="padding: 0.75rem 0.5rem;"><strong>${item.date}</strong></td>
+                  <td style="padding: 0.75rem 0.5rem;">${escapeHtml(item.name)}</td>
+                  <td style="padding: 0.75rem 0.5rem;"><a href="mailto:${escapeHtml(item.email)}" style="color: var(--primary-purple);">${escapeHtml(item.email)}</a></td>
+                  <td style="padding: 0.75rem 0.5rem;">${escapeHtml(item.whatsapp || item.phone || 'N/A')}</td>
+                  <td style="padding: 0.75rem 0.5rem;">${escapeHtml(item.company)}</td>
+                  <td style="padding: 0.75rem 0.5rem;"><span style="background: rgba(108, 59, 255, 0.08); padding: 0.25rem 0.5rem; border-radius: 4px; color: var(--primary-purple); font-size: 0.8rem; font-weight: 600;">${escapeHtml(item.eventName)}</span></td>
+                  <td style="text-align: center; padding: 0.75rem 0.5rem;"><button class="action-btn-admin" onclick="deleteCloudRecord('insightflux_workshop_registrations', '${item.id}')" style="background:rgba(239, 68, 68, 0.05); color:#EF4444; border-color:rgba(239, 68, 68, 0.1);">Delete</button></td>
+                </tr>
+              `;
+            });
+          });
+      }
+
+      // 6. Contact Inquiries Tab
+      if (currentActiveTab === "contacts") {
+        if (activeListeners['contacts']) activeListeners['contacts']();
+        activeListeners['contacts'] = db.collection('insightflux_contacts')
+          .onSnapshot(snapshot => {
+            const tbody = document.getElementById('contacts-table-body');
+            tbody.innerHTML = '';
+            
+            let list = [];
+            snapshot.forEach(doc => {
+              list.push({ id: doc.id, ...doc.data() });
+            });
+
+            const filtered = list.filter(c => 
+              (c.name || '').toLowerCase().includes(query) || 
+              (c.email || '').toLowerCase().includes(query) || 
+              (c.company || '').toLowerCase().includes(query) || 
+              (c.service || '').toLowerCase().includes(query) || 
+              (c.message || '').toLowerCase().includes(query)
+            );
+
+            if (filtered.length === 0) {
+              tbody.innerHTML = `<tr><td colspan="8" class="empty-state-box"><p>No matching contact inquiries found.</p></td></tr>`;
+              return;
+            }
+
+            filtered.forEach(item => {
+              tbody.innerHTML += `
+                <tr style="border-bottom: 1px solid rgba(108, 59, 255, 0.05);">
+                  <td style="padding: 0.75rem 0.5rem;"><strong>${item.date}</strong></td>
+                  <td style="padding: 0.75rem 0.5rem;"><strong>${escapeHtml(item.name)}</strong></td>
+                  <td style="padding: 0.75rem 0.5rem;"><a href="mailto:${escapeHtml(item.email)}" style="color: var(--primary-purple);">${escapeHtml(item.email)}</a></td>
+                  <td style="padding: 0.75rem 0.5rem;">${escapeHtml(item.phone)}</td>
+                  <td style="padding: 0.75rem 0.5rem;">${escapeHtml(item.company)}</td>
+                  <td style="padding: 0.75rem 0.5rem;"><span style="background: rgba(14, 165, 233, 0.08); padding: 0.25rem 0.5rem; border-radius: 4px; color: #0EA5E9; font-size: 0.8rem; font-weight: 600;">${escapeHtml(item.service)}</span></td>
+                  <td style="padding: 0.75rem 0.5rem;"><p style="margin:0; font-size:0.85rem; max-height:120px; overflow-y:auto; white-space:pre-wrap;">${escapeHtml(item.message)}</p></td>
+                  <td style="text-align: center; padding: 0.75rem 0.5rem;"><button class="action-btn-admin" onclick="deleteCloudRecord('insightflux_contacts', '${item.id}')" style="background:rgba(239, 68, 68, 0.05); color:#EF4444; border-color:rgba(239, 68, 68, 0.1);">Delete</button></td>
+                </tr>
+              `;
+            });
+          });
+      }
+
+      // 7. Job Applications Tab
+      if (currentActiveTab === "applications") {
+        if (activeListeners['applications']) activeListeners['applications']();
+        activeListeners['applications'] = db.collection('insightflux_applications')
+          .onSnapshot(snapshot => {
+            const tbody = document.getElementById('applications-table-body');
+            tbody.innerHTML = '';
+            
+            let list = [];
+            snapshot.forEach(doc => {
+              list.push({ id: doc.id, ...doc.data() });
+            });
+
+            const filtered = list.filter(a => 
+              (a.name || '').toLowerCase().includes(query) || 
+              (a.role || '').toLowerCase().includes(query) || 
+              (a.email || '').toLowerCase().includes(query)
+            );
+
+            if (filtered.length === 0) {
+              tbody.innerHTML = `<tr><td colspan="8" class="empty-state-box"><p>No matching job applications found.</p></td></tr>`;
+              return;
+            }
+
+            filtered.forEach(item => {
+              tbody.innerHTML += `
+                <tr style="border-bottom: 1px solid rgba(108, 59, 255, 0.05);">
+                  <td style="padding: 0.75rem 0.5rem;"><strong>${item.date}</strong></td>
+                  <td style="padding: 0.75rem 0.5rem;"><strong>${escapeHtml(item.name)}</strong></td>
+                  <td style="padding: 0.75rem 0.5rem;"><span style="background: rgba(5, 150, 105, 0.08); padding: 0.25rem 0.5rem; border-radius: 4px; color: #059669; font-size: 0.8rem; font-weight: 600;">${escapeHtml(item.role)}</span></td>
+                  <td style="padding: 0.75rem 0.5rem;"><a href="mailto:${escapeHtml(item.email)}" style="color: var(--primary-purple);">${escapeHtml(item.email)}</a></td>
+                  <td style="padding: 0.75rem 0.5rem;">${escapeHtml(item.phone)}</td>
+                  <td style="padding: 0.75rem 0.5rem;"><a href="${escapeHtml(item.portfolio)}" target="_blank" rel="noopener" style="color: var(--primary-purple); text-decoration:underline; font-size:0.85rem;">View Profile</a></td>
+                  <td style="padding: 0.75rem 0.5rem;"><p style="margin:0; font-size:0.85rem; max-height:120px; overflow-y:auto; white-space:pre-wrap;">${escapeHtml(item.message)}</p></td>
+                  <td style="text-align: center; padding: 0.75rem 0.5rem;"><button class="action-btn-admin" onclick="deleteCloudRecord('insightflux_applications', '${item.id}')" style="background:rgba(239, 68, 68, 0.05); color:#EF4444; border-color:rgba(239, 68, 68, 0.1);">Delete</button></td>
+                </tr>
+              `;
+            });
+          });
+      }
+
+      // 7b. Free Consulting Leads Tab
+      if (currentActiveTab === "consulting") {
+        if (activeListeners['consulting']) activeListeners['consulting']();
+        activeListeners['consulting'] = db.collection('insightflux_consulting_leads')
+          .onSnapshot(snapshot => {
+            const tbody = document.getElementById('consulting-table-body');
+            tbody.innerHTML = '';
+
+            let list = [];
+            snapshot.forEach(doc => {
+              list.push({ id: doc.id, ...doc.data() });
+            });
+
+            const filtered = list.filter(item =>
+              (item.name || '').toLowerCase().includes(query) ||
+              (item.phone || '').toLowerCase().includes(query) ||
+              (item.city || '').toLowerCase().includes(query)
+            );
+
+            if (filtered.length === 0) {
+              tbody.innerHTML = `<tr><td colspan="6" class="empty-state-box"><p>No free consulting inquiries found yet.</p></td></tr>`;
+              return;
+            }
+
+            filtered.forEach(item => {
+              tbody.innerHTML += `
+                <tr style="border-bottom: 1px solid rgba(108, 59, 255, 0.05);">
+                  <td style="padding: 0.75rem 0.5rem;"><strong>${escapeHtml(item.date || 'Today')}</strong></td>
+                  <td style="padding: 0.75rem 0.5rem;"><strong>${escapeHtml(item.name)}</strong></td>
+                  <td style="padding: 0.75rem 0.5rem;"><a href="tel:${escapeHtml(item.phone)}" style="color: var(--primary-purple); font-weight: 600;">${escapeHtml(item.phone)}</a></td>
+                  <td style="padding: 0.75rem 0.5rem;">${escapeHtml(item.city)}</td>
+                  <td style="padding: 0.75rem 0.5rem;"><span style="background: rgba(217, 4, 41, 0.08); padding: 0.25rem 0.5rem; border-radius: 4px; color: #d90429; font-size: 0.8rem; font-weight: 600;">${escapeHtml(item.source || 'Website Entry Modal')}</span></td>
+                  <td style="text-align: center; padding: 0.75rem 0.5rem;"><button class="action-btn-admin" onclick="deleteCloudRecord('insightflux_consulting_leads', '${item.id}')" style="background:rgba(239, 68, 68, 0.05); color:#EF4444; border-color:rgba(239, 68, 68, 0.1);">Delete</button></td>
+                </tr>
+              `;
+            });
+          });
+      }
+
+      // 7c. Training Applications Tab
+      if (currentActiveTab === "training-applications") {
+        if (activeListeners['training-applications']) activeListeners['training-applications']();
+        activeListeners['training-applications'] = db.collection('insightflux_training_applications')
+          .onSnapshot(snapshot => {
+            const tbody = document.getElementById('training-applications-table-body');
+            tbody.innerHTML = '';
+
+            let list = [];
+            snapshot.forEach(doc => {
+              list.push({ id: doc.id, ...doc.data() });
+            });
+
+            const filtered = list.filter(item =>
+              (item.name || '').toLowerCase().includes(query) ||
+              (item.email || '').toLowerCase().includes(query) ||
+              (item.program || '').toLowerCase().includes(query) ||
+              (item.institution || '').toLowerCase().includes(query)
+            );
+
+            if (filtered.length === 0) {
+              tbody.innerHTML = `<tr><td colspan="9" class="empty-state-box"><p>No training applications submitted yet.</p></td></tr>`;
+              return;
+            }
+
+            filtered.forEach(item => {
+              tbody.innerHTML += `
+                <tr style="border-bottom: 1px solid rgba(108, 59, 255, 0.05);">
+                  <td style="padding: 0.75rem 0.5rem;"><strong>${escapeHtml(item.date || 'Today')}</strong></td>
+                  <td style="padding: 0.75rem 0.5rem;"><strong>${escapeHtml(item.name)}</strong></td>
+                  <td style="padding: 0.75rem 0.5rem;"><span style="background: rgba(139, 92, 246, 0.1); padding: 0.25rem 0.5rem; border-radius: 4px; color: #7c3aed; font-size: 0.8rem; font-weight: 600;">${escapeHtml(item.program)}</span></td>
+                  <td style="padding: 0.75rem 0.5rem;">${escapeHtml(item.mode || 'Online Live')}</td>
+                  <td style="padding: 0.75rem 0.5rem;"><a href="mailto:${escapeHtml(item.email)}" style="color: var(--primary-purple);">${escapeHtml(item.email)}</a></td>
+                  <td style="padding: 0.75rem 0.5rem;">${escapeHtml(item.phone)}</td>
+                  <td style="padding: 0.75rem 0.5rem;">${escapeHtml(item.institution || 'N/A')}</td>
+                  <td style="padding: 0.75rem 0.5rem;"><p style="margin:0; font-size:0.85rem; max-height:120px; overflow-y:auto; white-space:pre-wrap;">${escapeHtml(item.message || 'N/A')}</p></td>
+                  <td style="text-align: center; padding: 0.75rem 0.5rem;"><button class="action-btn-admin" onclick="deleteCloudRecord('insightflux_training_applications', '${item.id}')" style="background:rgba(239, 68, 68, 0.05); color:#EF4444; border-color:rgba(239, 68, 68, 0.1);">Delete</button></td>
+                </tr>
+              `;
+            });
+          });
+      }
+
+      // 8. Client Management Tab
+      if (currentActiveTab === "clients") {
+        if (activeListeners['clients']) activeListeners['clients']();
+        activeListeners['clients'] = db.collection('insightflux_clients')
+          .onSnapshot(snapshot => {
+            const tbody = document.getElementById('clients-table-body');
+            tbody.innerHTML = '';
+            
+            let clientList = [];
+            let activeCount = 0;
+            let totalPaid = 0;
+            let totalPending = 0;
+
+            snapshot.forEach(doc => {
+              const data = { id: doc.id, ...doc.data() };
+              clientList.push(data);
+              const st = (data.status || 'Planning').toLowerCase();
+              if (st !== 'completed' && st !== 'on hold') activeCount++;
+              const budget = parseFloat(data.budget) || 0;
+              const paid = parseFloat(data.paid) || 0;
+              totalPaid += paid;
+              totalPending += Math.max(0, budget - paid);
+            });
+
+            const kpiTotal = document.getElementById('clients-kpi-total');
+            const kpiActive = document.getElementById('clients-kpi-active');
+            const kpiPaid = document.getElementById('clients-kpi-paid');
+            const kpiPending = document.getElementById('clients-kpi-pending');
+            if (kpiTotal) kpiTotal.textContent = clientList.length;
+            if (kpiActive) kpiActive.textContent = activeCount;
+            if (kpiPaid) kpiPaid.textContent = formatINR(totalPaid);
+            if (kpiPending) kpiPending.textContent = formatINR(totalPending);
+
+            const filtered = clientList.filter(c => 
+              (c.name || '').toLowerCase().includes(query) || 
+              (c.id || '').toLowerCase().includes(query) || 
+              (c.company || '').toLowerCase().includes(query) || 
+              (c.projectTitle || '').toLowerCase().includes(query) || 
+              (c.status || '').toLowerCase().includes(query) ||
+              (c.assignedEmployeeName || '').toLowerCase().includes(query)
+            );
+
+            if (filtered.length === 0) {
+              tbody.innerHTML = `<tr><td colspan="7" class="empty-state-box"><p>No clients registered.</p></td></tr>`;
+              return;
+            }
+
+            filtered.forEach(client => {
+              const completedOrders = parseInt(client.completedOrders || 0, 10);
+              const progress = Math.min(100, Math.max(0, parseInt(client.progress || 0, 10)));
+              const status = client.status || 'Planning';
+              const statusLower = status.toLowerCase();
+              let statusStyle = 'background: rgba(108, 59, 255, 0.1); color: var(--primary-purple);';
+              if (statusLower === 'completed') statusStyle = 'background: rgba(16, 185, 129, 0.12); color: #059669;';
+              else if (statusLower === 'in progress') statusStyle = 'background: rgba(14, 165, 233, 0.12); color: #0284c7;';
+              else if (statusLower === 'on hold') statusStyle = 'background: rgba(239, 68, 68, 0.12); color: #dc2626;';
+              else if (statusLower === 'under review') statusStyle = 'background: rgba(245, 158, 11, 0.12); color: #d97706;';
+
+              const budget = parseFloat(client.budget) || 0;
+              const paid = parseFloat(client.paid) || 0;
+              const payStatus = client.paymentStatus || (budget > 0 && paid >= budget ? 'Paid' : (paid > 0 ? 'Partial' : 'Pending'));
+              let payStyle = 'background: rgba(245, 158, 11, 0.12); color: #d97706;';
+              if (payStatus === 'Paid') payStyle = 'background: rgba(16, 185, 129, 0.12); color: #059669;';
+              else if (payStatus === 'Partial') payStyle = 'background: rgba(14, 165, 233, 0.12); color: #0284c7;';
+
+              const safeId = escapeHtml(client.id);
+
+              tbody.innerHTML += `
+                <tr style="border-bottom: 1px solid rgba(108, 59, 255, 0.05);">
+                  <td style="padding: 0.75rem 0.5rem;">
+                    <strong>${escapeHtml(client.name)}</strong>
+                    <br><span style="font-size:0.75rem; color:var(--text-muted); font-family:monospace;">${safeId}</span>
+                  </td>
+                  <td style="padding: 0.75rem 0.5rem;">
+                    <strong>${escapeHtml(client.company)}</strong>
+                    <br><a href="mailto:${escapeHtml(client.email)}" style="color: var(--primary-purple); font-size:0.78rem;">${escapeHtml(client.email)}</a>
+                    ${client.phone ? `<div style="font-size:0.74rem; color:var(--text-muted);">${escapeHtml(client.phone)}</div>` : ''}
+                  </td>
+                  <td style="padding: 0.75rem 0.5rem; max-width: 210px;">
+                    <strong title="${escapeHtml(client.projectDesc)}">${escapeHtml(client.projectTitle)}</strong>
+                    <div style="margin-top: 4px; display:flex; align-items:center; gap:0.4rem;">
+                      <span style="font-size:0.68rem; font-weight:700; padding:0.15rem 0.45rem; border-radius:4px; ${statusStyle}">${escapeHtml(status)}</span>
+                      <span style="font-size:0.72rem; font-weight:700; color:var(--text-muted);">${progress}%</span>
+                    </div>
+                    <div style="width:100%; height:5px; background:rgba(148,163,184,0.25); border-radius:4px; margin-top:4px; overflow:hidden;">
+                      <div style="width:${progress}%; height:100%; background:var(--primary-purple); border-radius:4px;"></div>
+                    </div>
+                    ${client.deadline ? `<div style="font-size:0.7rem; color:var(--text-muted); margin-top:3px;">Due: ${escapeHtml(client.deadline)}</div>` : ''}
+                  </td>
+                  <td style="padding: 0.75rem 0.5rem; white-space: nowrap;">
+                    <div style="font-size:0.82rem; font-weight:700; color:var(--deep-navy);">${formatINR(paid)} / ${formatINR(budget)}</div>
+                    <span style="font-size:0.68rem; font-weight:700; padding:0.15rem 0.45rem; border-radius:4px; ${payStyle}">${escapeHtml(payStatus)}</span>
+                  </td>
+                  <td style="padding: 0.75rem 0.5rem;">
+                    <span style="font-weight: 800; font-size: 0.88rem; color: ${completedOrders >= 6 ? '#FFB800' : 'var(--primary-purple)'};">${completedOrders} / 6</span>
+                    <br><span style="font-size: 0.7rem; color: var(--text-muted); font-weight:600;">${completedOrders} Card${completedOrders === 1 ? '' : 's'}</span>
+                  </td>
+                  <td style="padding: 0.75rem 0.5rem; font-weight:600; color:var(--deep-navy);">${escapeHtml(client.assignedEmployeeName || client.assignedEmployee || 'Unassigned')}</td>
+                  <td style="text-align: center; padding: 0.75rem 0.5rem; white-space: nowrap;">
+                    <button class="action-btn-admin" onclick="incrementClientOrder('${safeId}')" style="margin-right: 0.3rem; background:linear-gradient(135deg, #10B981, #059669); color:#fff; border:none; box-shadow:0 2px 8px rgba(16, 185, 129, 0.3);">+1 Order</button>
+                    <button class="action-btn-admin" onclick="generateQuoteForClient('${safeId}')" style="margin-right: 0.3rem; background:rgba(14, 165, 233, 0.1); color:#0284c7; border-color:rgba(14, 165, 233, 0.25);">Quote</button>
+                    <button class="action-btn-admin" onclick="editClient('${safeId}')" style="margin-right: 0.3rem; background:rgba(108, 59, 255, 0.05); color:var(--primary-purple); border-color:rgba(108, 59, 255, 0.1);">Edit</button>
+                    <button class="action-btn-admin" onclick="deleteClient('${safeId}')" style="background:rgba(239, 68, 68, 0.05); color:#EF4444; border-color:rgba(239, 68, 68, 0.1);">Delete</button>
+                  </td>
+                </tr>
+              `;
+            });
+          });
+      }
+
+      // 9. Trainer Management Tab
+      if (currentActiveTab === "trainers") {
+        if (activeListeners['trainers']) activeListeners['trainers']();
+        activeListeners['trainers'] = db.collection('insightflux_trainers')
+          .onSnapshot(snapshot => {
+            const tbody = document.getElementById('trainers-table-body');
+            tbody.innerHTML = '';
+            
+            let list = [];
+            snapshot.forEach(doc => {
+              list.push({ id: doc.id, ...doc.data() });
+            });
+
+            const filtered = list.filter(t => 
+              (t.name || '').toLowerCase().includes(query) || 
+              (t.id || '').toLowerCase().includes(query)
+            );
+
+            if (filtered.length === 0) {
+              tbody.innerHTML = `<tr><td colspan="5" class="empty-state-box"><p>No trainers registered.</p></td></tr>`;
+              return;
+            }
+
+            filtered.forEach(trainer => {
+              tbody.innerHTML += `
+                <tr style="border-bottom: 1px solid rgba(108, 59, 255, 0.05);">
+                  <td style="padding: 0.75rem 0.5rem;"><strong>${escapeHtml(trainer.name)}</strong></td>
+                  <td style="padding: 0.75rem 0.5rem;"><span style="background: rgba(108, 59, 255, 0.08); padding: 0.25rem 0.5rem; border-radius: 4px; color: var(--primary-purple); font-size: 0.8rem; font-weight: 600;">${escapeHtml(trainer.specialization)}</span></td>
+                  <td style="padding: 0.75rem 0.5rem; font-family: monospace;">${escapeHtml(trainer.id)}</td>
+                  <td style="padding: 0.75rem 0.5rem; font-family: monospace; color: var(--text-muted);">${escapeHtml(trainer.pass || '••••••••')}</td>
+                  <td style="text-align: center; padding: 0.75rem 0.5rem;">
+                    <button class="action-btn-admin" onclick="deleteCloudRecord('insightflux_trainers', '${trainer.id}')" style="background:rgba(239, 68, 68, 0.05); color:#EF4444; border-color:rgba(239, 68, 68, 0.1);">Delete</button>
+                  </td>
+                </tr>
+              `;
+            });
+          });
+      }
+
+      // 0. Dashboard & Revenue Tab
+      if (currentActiveTab === "dashboard") {
+        renderFinanceTable();
+        renderFinanceCharts();
+        renderOperationsChart();
+      }
+
+      // 8b. Lead Generation & Follow-Ups Tab
+      if (currentActiveTab === "leads") {
+        if (activeListeners['leads']) activeListeners['leads']();
+        activeListeners['leads'] = db.collection('insightflux_leads')
+          .onSnapshot(snapshot => {
+            const tbody = document.getElementById('leads-table-body');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+
+            let leadsList = [];
+            let followUpCount = 0;
+            let wonCount = 0;
+
+            snapshot.forEach(doc => {
+              const data = { id: doc.id, ...doc.data() };
+              leadsList.push(data);
+              const st = (data.status || 'New').toLowerCase();
+              if (st === 'follow-up' || st === 'contacted' || st === 'proposal sent') followUpCount++;
+              if (st === 'qualified' || st === 'won') wonCount++;
+            });
+
+            leadsList.sort((a, b) => (b.updatedAt?.seconds || b.createdAt?.seconds || 0) - (a.updatedAt?.seconds || a.createdAt?.seconds || 0));
+
+            const kpiTot = document.getElementById('leads-kpi-total');
+            const kpiFol = document.getElementById('leads-kpi-followup');
+            const kpiWon = document.getElementById('leads-kpi-won');
+            if (kpiTot) kpiTot.textContent = leadsList.length;
+            if (kpiFol) kpiFol.textContent = followUpCount;
+            if (kpiWon) kpiWon.textContent = wonCount;
+
+            const empFilter = document.getElementById('leads-filter-employee')?.value || '';
+            const filtered = leadsList.filter(l => {
+              if (empFilter && l.assignedEmployee !== empFilter) return false;
+              return (l.leadName || '').toLowerCase().includes(query) ||
+                (l.company || '').toLowerCase().includes(query) ||
+                (l.phone || '').toLowerCase().includes(query) ||
+                (l.email || '').toLowerCase().includes(query) ||
+                (l.status || '').toLowerCase().includes(query) ||
+                (l.assignedEmployeeName || l.assignedEmployee || '').toLowerCase().includes(query);
+            });
+
+            if (filtered.length === 0) {
+              tbody.innerHTML = `<tr><td colspan="6" class="empty-state-box"><p>No leads found for this filter.</p></td></tr>`;
+              return;
+            }
+
+            filtered.forEach(lead => {
+              const st = lead.status || 'New';
+              const stLower = st.toLowerCase();
+              let badgeStyle = 'background: rgba(108, 59, 255, 0.1); color: var(--primary-purple);';
+              if (stLower === 'won' || stLower === 'qualified') badgeStyle = 'background: rgba(16, 185, 129, 0.12); color: #059669;';
+              else if (stLower === 'follow-up' || stLower === 'contacted') badgeStyle = 'background: rgba(245, 158, 11, 0.12); color: #d97706;';
+              else if (stLower === 'proposal sent') badgeStyle = 'background: rgba(14, 165, 233, 0.12); color: #0284c7;';
+              else if (stLower === 'lost') badgeStyle = 'background: rgba(239, 68, 68, 0.12); color: #dc2626;';
+
+              const safeId = escapeHtml(lead.id);
+              const histCount = Array.isArray(lead.followUpHistory) ? lead.followUpHistory.length : 0;
+
+              tbody.innerHTML += `
+                <tr style="border-bottom: 1px solid rgba(108, 59, 255, 0.05);">
+                  <td style="padding: 0.75rem 0.5rem;">
+                    <strong>${escapeHtml(lead.leadName)}</strong>
+                    <div style="font-size:0.78rem; color:var(--primary-purple); font-weight:600;">${escapeHtml(lead.phone)}</div>
+                    ${lead.email ? `<div style="font-size:0.74rem; color:var(--text-muted);">${escapeHtml(lead.email)}</div>` : ''}
+                  </td>
+                  <td style="padding: 0.75rem 0.5rem;">
+                    <strong>${escapeHtml(lead.company || 'Individual')}</strong>
+                    <div style="font-size:0.74rem; color:var(--text-muted);">${escapeHtml(lead.source || 'Direct')} ${lead.service ? '• ' + escapeHtml(lead.service) : ''}</div>
+                  </td>
+                  <td style="padding: 0.75rem 0.5rem;">
+                    <span style="font-size:0.7rem; font-weight:700; padding:0.2rem 0.5rem; border-radius:6px; text-transform:uppercase; ${badgeStyle}">${escapeHtml(st)}</span>
+                    ${lead.followUpDate ? `<div style="font-size:0.74rem; color:var(--text-muted); margin-top:4px;">Next: <strong>${escapeHtml(lead.followUpDate)}</strong></div>` : ''}
+                  </td>
+                  <td style="padding: 0.75rem 0.5rem; max-width: 210px;">
+                    <div style="font-size:0.8rem; color:var(--text-muted); white-space:normal; line-height:1.35;">${escapeHtml(lead.notes || 'No notes yet')}</div>
+                    ${histCount > 0 ? `<div style="font-size:0.7rem; color:var(--primary-purple); font-weight:600; margin-top:2px;">${histCount} follow-up log${histCount === 1 ? '' : 's'}</div>` : ''}
+                  </td>
+                  <td style="padding: 0.75rem 0.5rem; font-weight:600; color:var(--deep-navy);">${escapeHtml(lead.assignedEmployeeName || lead.assignedEmployee || 'Unassigned')}</td>
+                  <td style="text-align: center; padding: 0.75rem 0.5rem; white-space: nowrap;">
+                    <button class="action-btn-admin" onclick="editLead('${safeId}')" style="margin-right: 0.3rem; background:rgba(108, 59, 255, 0.08); color:var(--primary-purple); border-color:rgba(108, 59, 255, 0.2);">Edit / Follow-Up</button>
+                    <button class="action-btn-admin" onclick="deleteCloudRecord('insightflux_leads', '${safeId}')" style="background:rgba(239, 68, 68, 0.05); color:#EF4444; border-color:rgba(239, 68, 68, 0.1);">Delete</button>
+                  </td>
+                </tr>
+              `;
+            });
+          });
+      }
+
+      // 9. Trainer Management Tab
+      if (currentActiveTab === "trainers") {
+        if (activeListeners['trainers']) activeListeners['trainers']();
+        activeListeners['trainers'] = db.collection('insightflux_trainers')
+          .onSnapshot(snapshot => {
+            const tbody = document.getElementById('trainers-table-body');
+            tbody.innerHTML = '';
+            
+            let list = [];
+            snapshot.forEach(doc => {
+              list.push({ id: doc.id, ...doc.data() });
+            });
+
+            const filtered = list.filter(t => 
+              (t.name || '').toLowerCase().includes(query) || 
+              (t.id || '').toLowerCase().includes(query)
+            );
+
+            if (filtered.length === 0) {
+              tbody.innerHTML = `<tr><td colspan="5" class="empty-state-box"><p>No trainers registered.</p></td></tr>`;
+              return;
+            }
+
+            filtered.forEach(trainer => {
+              tbody.innerHTML += `
+                <tr style="border-bottom: 1px solid rgba(108, 59, 255, 0.05);">
+                  <td style="padding: 0.75rem 0.5rem;">
+                    <strong>${escapeHtml(trainer.name)}</strong>
+                  </td>
+                  <td style="padding: 0.75rem 0.5rem; color:var(--primary-purple); font-weight:600;">${escapeHtml(trainer.specialization || 'Generalist')}</td>
+                  <td style="padding: 0.75rem 0.5rem; font-family:monospace; color:var(--text-muted);">${escapeHtml(trainer.id)}</td>
+                  <td style="padding: 0.75rem 0.5rem; font-family:monospace; color:var(--text-muted);">${escapeHtml(trainer.pass)}</td>
+                  <td style="text-align: center; padding: 0.75rem 0.5rem; white-space: nowrap;">
+                    <button class="action-btn-admin" onclick="editTrainer('${trainer.id}')" style="margin-right: 0.4rem; background:rgba(108, 59, 255, 0.05); color:var(--primary-purple); border-color:rgba(108, 59, 255, 0.1);">Edit</button>
+                    <button class="action-btn-admin" onclick="deleteCloudRecord('insightflux_trainers', '${trainer.id}')" style="background:rgba(239, 68, 68, 0.05); color:#EF4444; border-color:rgba(239, 68, 68, 0.1);">Delete</button>
+                  </td>
+                </tr>
+              `;
+            });
+          });
+      }
+    }
+
+    // --- Delete Cloud Record ---
+    window.deleteCloudRecord = async function(collectionName, id) {
+      if (!db) return;
+      if (confirm("Are you sure you want to delete this entry?")) {
+        await db.collection(collectionName).doc(id).delete();
+      }
+    };
+
+    // --- Leave requests Approve / Reject operations ---
+    window.updateLeaveStatus = async function(leaveId, status) {
+      if (!db) {
+        alert("Database not connected yet. Please try again.");
+        return;
+      }
+      if (confirm(`Are you sure you want to mark this leave request as ${status}?`)) {
+        try {
+          await db.collection('insightflux_leaves').doc(leaveId).update({
+            status: status,
+            processedAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+        } catch (err) {
+          console.error("Error updating leave status:", err);
+          alert("Failed to update leave status: " + err.message);
+        }
+      }
+    };
+
+    // --- Tasks delete operation ---
+    window.deleteTask = async function(taskId) {
+      if (!db) return;
+      if (confirm("Permanently delete this task?")) {
+        await db.collection('insightflux_tasks').doc(taskId).delete();
+      }
+    };
+
+    // --- Image Compression Utility (Canvas downscaling for Firestore safety) ---
+    function compressImage(file, maxWidth = 400, maxHeight = 400, quality = 0.75) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = function(e) {
+          const img = new Image();
+          img.onerror = reject;
+          img.onload = function() {
+            let width = img.width;
+            let height = img.height;
+            if (width > height) {
+              if (width > maxWidth) {
+                height = Math.round((height * maxWidth) / width);
+                width = maxWidth;
+              }
+            } else {
+              if (height > maxHeight) {
+                width = Math.round((width * maxHeight) / height);
+                height = maxHeight;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, width, height);
+            const dataUrl = canvas.toDataURL('image/jpeg', quality);
+            resolve(dataUrl);
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // --- Photo Upload Reader Handler ---
+    const empPhotoInput = document.getElementById('emp-photo-input');
+    const empPhotoPreview = document.getElementById('emp-photo-preview');
+    const empPhotoBase64 = document.getElementById('emp-photo-base64');
+
+    if (empPhotoInput) {
+      empPhotoInput.addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        try {
+          if (empPhotoPreview) {
+            empPhotoPreview.innerHTML = `<span style="font-size:10px; color:var(--primary-purple);">...</span>`;
+          }
+          const compressedDataUrl = await compressImage(file, 400, 400, 0.75);
+          if (empPhotoBase64) empPhotoBase64.value = compressedDataUrl;
+          if (empPhotoPreview) {
+            empPhotoPreview.innerHTML = `<img src="${compressedDataUrl}" style="width:100%; height:100%; object-fit:cover; border-radius:50%;" />`;
+          }
+        } catch (err) {
+          console.error("Image processing error:", err);
+          alert("Failed to process photo. Please choose a valid image file.");
+        }
+      });
+    }
+
+    window.openPhotoPreviewModal = function(name, photoUrl, role, email, avatarLabel) {
+      document.getElementById('photo-modal-name').textContent = name;
+      document.getElementById('photo-modal-role').textContent = role || 'Employee';
+      document.getElementById('photo-modal-email').textContent = email || '';
+      
+      const imgEl = document.getElementById('photo-modal-img');
+      const fallbackEl = document.getElementById('photo-modal-fallback');
+      
+      if (photoUrl && photoUrl.trim() !== '') {
+        imgEl.src = photoUrl;
+        imgEl.style.display = 'block';
+        fallbackEl.style.display = 'none';
+      } else {
+        imgEl.style.display = 'none';
+        fallbackEl.textContent = avatarLabel || name.substring(0,2).toUpperCase();
+        fallbackEl.style.display = 'inline-block';
+      }
+      
+      document.getElementById('emp-photo-modal').style.display = 'flex';
+    };
+
+    window.closePhotoPreviewModal = function() {
+      document.getElementById('emp-photo-modal').style.display = 'none';
+    };
+
+    // --- Employee form submission (Add/Edit) ---
+    empForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('emp-name').value.trim();
+      const username = document.getElementById('emp-username').value.trim().toLowerCase();
+      const pass = document.getElementById('emp-password').value;
+      const role = document.getElementById('emp-role').value.trim();
+      const email = document.getElementById('emp-email').value.trim();
+      const joinDate = document.getElementById('emp-joindate').value;
+      const profilePhoto = empPhotoBase64 ? empPhotoBase64.value : '';
+      
+      const avatarLetters = name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2);
+      const docId = empEditId.value || username;
+
+      if (!db) return;
+
+      const employeeObj = {
+        name,
+        pass,
+        role,
+        email,
+        joinDate,
+        avatar: avatarLetters,
+        profilePhoto: profilePhoto || '',
+        timestamp: firebase.firestore.FieldValue.serverTimestamp()
+      };
+
+      try {
+        if (empEditId.value) {
+          // Update with set + merge to prevent missing doc errors
+          await db.collection('insightflux_employees').doc(docId).set(employeeObj, { merge: true });
+          alert("Employee profile updated successfully.");
+        } else {
+          // Check username duplicate
+          const doc = await db.collection('insightflux_employees').doc(docId).get();
+          if (doc.exists) {
+            alert("Username already taken! Choose another username.");
+            return;
+          }
+          // Insert
+          await db.collection('insightflux_employees').doc(docId).set({
+            ...employeeObj,
+            id: docId
+          });
+          alert("Employee registered successfully.");
+        }
+
+        clearEmployeeForm();
+      } catch (err) {
+        console.error(err);
+        alert("Operation failed: " + err.message);
+      }
+    });
+
+    window.editEmployee = async function(username) {
+      if (!db) return;
+      const doc = await db.collection('insightflux_employees').doc(username).get();
+      if (doc.exists) {
+        const emp = doc.data();
+        document.getElementById('emp-name').value = emp.name || '';
+        document.getElementById('emp-username').value = username;
+        document.getElementById('emp-username').disabled = true; // Block username changes
+        document.getElementById('emp-password').value = emp.pass || '';
+        document.getElementById('emp-role').value = emp.role || '';
+        document.getElementById('emp-email').value = emp.email || '';
+        document.getElementById('emp-joindate').value = emp.joinDate || '';
+        
+        const photo = emp.profilePhoto || emp.photo || '';
+        if (empPhotoBase64) empPhotoBase64.value = photo;
+        if (empPhotoPreview) {
+          if (photo) {
+            empPhotoPreview.innerHTML = `<img src="${photo}" style="width:100%; height:100%; object-fit:cover; border-radius:50%;" />`;
+          } else {
+            empPhotoPreview.innerHTML = `<i class="fa-solid fa-camera"></i>`;
+          }
+        }
+        
+        empEditId.value = username;
+        empFormTitle.textContent = "Modify Employee Profile";
+        empFormSaveBtn.textContent = "Update Profile";
+      }
+    };
+
+    window.deleteEmployee = async function(username) {
+      if (!db) return;
+      if (confirm(`Permanently delete employee account '${username}'? This cannot be undone.`)) {
+        await db.collection('insightflux_employees').doc(username).delete();
+        clearEmployeeForm();
+      }
+    };
+
+    function clearEmployeeForm() {
+      empForm.reset();
+      document.getElementById('emp-username').disabled = false;
+      if (document.getElementById('emp-photo-base64')) document.getElementById('emp-photo-base64').value = "";
+      if (document.getElementById('emp-photo-input')) document.getElementById('emp-photo-input').value = "";
+      if (document.getElementById('emp-photo-preview')) document.getElementById('emp-photo-preview').innerHTML = `<i class="fa-solid fa-camera"></i>`;
+      empEditId.value = "";
+      empFormTitle.textContent = "Register New Employee";
+      empFormSaveBtn.textContent = "Save Employee";
+    }
+
+    empFormClearBtn.addEventListener('click', clearEmployeeForm);
+
+    // --- Client operations ---
+    window.editClient = async function(username) {
+      if (!db) return;
+      const doc = await db.collection('insightflux_clients').doc(username).get();
+      if (doc.exists) {
+        const client = doc.data();
+        document.getElementById('client-name').value = client.name || '';
+        document.getElementById('client-company').value = client.company || '';
+        document.getElementById('client-phone').value = client.phone || '';
+        document.getElementById('client-email').value = client.email || '';
+        document.getElementById('client-username').value = username;
+        document.getElementById('client-username').disabled = true; // Block username changes
+        document.getElementById('client-password').value = client.pass || '';
+        document.getElementById('client-project-title').value = client.projectTitle || '';
+        document.getElementById('client-project-desc').value = client.projectDesc || '';
+        document.getElementById('client-status').value = client.status || 'Planning';
+        document.getElementById('client-progress').value = client.progress ?? 0;
+        document.getElementById('client-budget').value = client.budget ?? '';
+        document.getElementById('client-paid').value = client.paid ?? '';
+        document.getElementById('client-payment-status').value = client.paymentStatus || 'Pending';
+        document.getElementById('client-deadline').value = client.deadline || '';
+        document.getElementById('client-assignee').value = client.assignedEmployee || '';
+        
+        clientEditId.value = username;
+        clientFormTitle.textContent = "Modify Client Profile";
+        clientFormSaveBtn.textContent = "Update Profile";
+      }
+    };
+
+    window.generateQuoteForClient = async function(username) {
+      if (!db) return;
+      const doc = await db.collection('insightflux_clients').doc(username).get();
+      if (!doc.exists) return;
+      const c = doc.data();
+      document.getElementById('qt-client-name').value = c.company ? `${c.name} (${c.company})` : (c.name || '');
+      document.getElementById('qt-client-email').value = c.email || '';
+      document.getElementById('qt-client-phone').value = c.phone || '';
+      qtItems = [{
+        desc: c.projectTitle || 'Analytics Services',
+        qty: 1,
+        price: parseFloat(c.budget) || 25000
+      }];
+      renderQuotationItemInputs();
+      renderQuotationPreview();
+      const qtBtn = document.querySelector('.admin-tab-btn[data-tab="quotation"]');
+      if (qtBtn) qtBtn.click();
+    };
+
+    window.deleteClient = async function(username) {
+      if (!db) return;
+      if (confirm(`Permanently delete client account '${username}'? This cannot be undone.`)) {
+        await db.collection('insightflux_clients').doc(username).delete();
+        clearClientForm();
+      }
+    };
+
+    function clearClientForm() {
+      clientForm.reset();
+      document.getElementById('client-username').disabled = false;
+      document.getElementById('client-status').value = 'Planning';
+      document.getElementById('client-progress').value = 0;
+      document.getElementById('client-payment-status').value = 'Pending';
+      clientEditId.value = "";
+      clientFormTitle.textContent = "Register New Client";
+      clientFormSaveBtn.textContent = "Save Client";
+    }
+
+    clientFormClearBtn.addEventListener('click', clearClientForm);
+
+    clientForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('client-name').value.trim();
+      const company = document.getElementById('client-company').value.trim();
+      const phone = document.getElementById('client-phone').value.trim();
+      const email = document.getElementById('client-email').value.trim();
+      const username = document.getElementById('client-username').value.trim().toLowerCase();
+      const pass = document.getElementById('client-password').value;
+      const projectTitle = document.getElementById('client-project-title').value.trim();
+      const projectDesc = document.getElementById('client-project-desc').value.trim();
+      const status = document.getElementById('client-status').value || 'Planning';
+      const progress = Math.min(100, Math.max(0, parseInt(document.getElementById('client-progress').value || '0', 10)));
+      const budget = parseFloat(document.getElementById('client-budget').value) || 0;
+      const paid = parseFloat(document.getElementById('client-paid').value) || 0;
+      const paymentStatus = document.getElementById('client-payment-status').value || 'Pending';
+      const deadline = document.getElementById('client-deadline').value || '';
+      const assignedEmployee = document.getElementById('client-assignee').value;
+      
+      let assignedEmployeeName = "";
+      if (assignedEmployee) {
+        const empDoc = await db.collection('insightflux_employees').doc(assignedEmployee).get();
+        if (empDoc.exists) {
+          assignedEmployeeName = empDoc.data().name || assignedEmployee;
+        }
+      }
+
+      const docId = clientEditId.value || username;
+
+      if (!db) return;
+
+      const clientObj = {
+        name,
+        company,
+        phone,
+        email,
+        pass,
+        projectTitle,
+        projectDesc,
+        status,
+        progress,
+        budget,
+        paid,
+        paymentStatus,
+        deadline,
+        assignedEmployee,
+        assignedEmployeeName,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      };
+
+      try {
+        if (clientEditId.value) {
+          // Update
+          await db.collection('insightflux_clients').doc(docId).update(clientObj);
+          alert("Client profile updated successfully.");
+        } else {
+          // Check username duplicate
+          const doc = await db.collection('insightflux_clients').doc(docId).get();
+          if (doc.exists) {
+            alert("Username already taken! Choose another username.");
+            return;
+          }
+          // Insert
+          await db.collection('insightflux_clients').doc(docId).set({
+            ...clientObj,
+            id: docId,
+            updates: [],
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+          alert("Client registered successfully.");
+        }
+
+        clearClientForm();
+      } catch (err) {
+        console.error(err);
+        alert("Operation failed: " + err.message);
+      }
+    });
+
+    // --- Trainer operations ---
+    window.editTrainer = async function(username) {
+      if (!db) return;
+      const doc = await db.collection('insightflux_trainers').doc(username).get();
+      if (doc.exists) {
+        const trainer = doc.data();
+        document.getElementById('trainer-reg-name').value = trainer.name || '';
+        document.getElementById('trainer-reg-username').value = username;
+        document.getElementById('trainer-reg-username').disabled = true;
+        document.getElementById('trainer-reg-password').value = trainer.pass || '';
+        document.getElementById('trainer-reg-specialization').value = trainer.specialization || '';
+        
+        trainerEditId.value = username;
+        trainerFormTitle.textContent = "Modify Trainer Profile";
+        trainerFormSaveBtn.textContent = "Update Profile";
+      }
+    };
+
+    function clearTrainerForm() {
+      trainerForm.reset();
+      document.getElementById('trainer-reg-username').disabled = false;
+      trainerEditId.value = "";
+      trainerFormTitle.textContent = "Register New Trainer";
+      trainerFormSaveBtn.textContent = "Save Trainer";
+    }
+
+    trainerFormClearBtn.addEventListener('click', clearTrainerForm);
+
+    trainerForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = document.getElementById('trainer-reg-name').value.trim();
+      const username = document.getElementById('trainer-reg-username').value.trim().toLowerCase();
+      const pass = document.getElementById('trainer-reg-password').value.trim();
+      const specialization = document.getElementById('trainer-reg-specialization').value.trim();
+
+      const docId = trainerEditId.value || username;
+
+      if (!db) return;
+
+      const trainerObj = {
+        name,
+        pass,
+        specialization,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      };
+
+      try {
+        if (trainerEditId.value) {
+          // Update
+          await db.collection('insightflux_trainers').doc(docId).update(trainerObj);
+          alert("Trainer profile updated successfully.");
+        } else {
+          // Check username duplicate
+          const doc = await db.collection('insightflux_trainers').doc(docId).get();
+          if (doc.exists) {
+            alert("Username already taken! Choose another username.");
+            return;
+          }
+          // Insert
+          await db.collection('insightflux_trainers').doc(docId).set({
+            ...trainerObj,
+            id: docId,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+          alert("Trainer registered successfully.");
+        }
+
+        clearTrainerForm();
+      } catch (err) {
+        console.error(err);
+        alert("Operation failed: " + err.message);
+      }
+    });
+
+    // --- Lead Generation & Follow-Up operations ---
+    const leadForm = document.getElementById('admin-lead-form');
+    const leadEditId = document.getElementById('lead-edit-id');
+    const leadFormTitle = document.getElementById('lead-form-title');
+    const leadFormSaveBtn = document.getElementById('btn-lead-form-save');
+    const leadFormClearBtn = document.getElementById('btn-lead-form-clear');
+
+    window.editLead = async function(leadId) {
+      if (!db) return;
+      const doc = await db.collection('insightflux_leads').doc(leadId).get();
+      if (doc.exists) {
+        const l = doc.data();
+        document.getElementById('lead-assignee').value = l.assignedEmployee || '';
+        document.getElementById('lead-name').value = l.leadName || '';
+        document.getElementById('lead-company').value = l.company || '';
+        document.getElementById('lead-phone').value = l.phone || '';
+        document.getElementById('lead-email').value = l.email || '';
+        document.getElementById('lead-source').value = l.source || 'Cold Call';
+        document.getElementById('lead-service').value = l.service || '';
+        document.getElementById('lead-status').value = l.status || 'New';
+        document.getElementById('lead-followup-date').value = l.followUpDate || '';
+        document.getElementById('lead-notes').value = l.notes || '';
+
+        if (leadEditId) leadEditId.value = leadId;
+        if (leadFormTitle) leadFormTitle.textContent = "Update Lead / Follow-Up";
+        if (leadFormSaveBtn) leadFormSaveBtn.textContent = "Update Lead";
+      }
+    };
+
+    function clearLeadForm() {
+      if (leadForm) leadForm.reset();
+      if (leadEditId) leadEditId.value = "";
+      if (leadFormTitle) leadFormTitle.textContent = "Add / Assign Lead";
+      if (leadFormSaveBtn) leadFormSaveBtn.textContent = "Save Lead";
+    }
+
+    if (leadFormClearBtn) leadFormClearBtn.addEventListener('click', clearLeadForm);
+
+    if (leadForm) {
+      leadForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!db) return;
+        const assignedEmployee = document.getElementById('lead-assignee').value;
+        const leadName = document.getElementById('lead-name').value.trim();
+        const company = document.getElementById('lead-company').value.trim();
+        const phone = document.getElementById('lead-phone').value.trim();
+        const email = document.getElementById('lead-email').value.trim();
+        const source = document.getElementById('lead-source').value;
+        const service = document.getElementById('lead-service').value.trim();
+        const status = document.getElementById('lead-status').value;
+        const followUpDate = document.getElementById('lead-followup-date').value;
+        const notes = document.getElementById('lead-notes').value.trim();
+
+        if (!assignedEmployee || !leadName || !phone) {
+          alert("Please select an employee and enter Lead Name & Phone.");
+          return;
+        }
+
+        let assignedEmployeeName = assignedEmployee;
+        const empDoc = await db.collection('insightflux_employees').doc(assignedEmployee).get();
+        if (empDoc.exists) assignedEmployeeName = empDoc.data().name || assignedEmployee;
+
+        const payload = {
+          leadName,
+          company,
+          phone,
+          email,
+          source,
+          service,
+          status,
+          followUpDate,
+          notes,
+          assignedEmployee,
+          assignedEmployeeName,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        };
+
+        try {
+          if (leadEditId && leadEditId.value) {
+            const existingDoc = await db.collection('insightflux_leads').doc(leadEditId.value).get();
+            const existingHistory = existingDoc.exists && Array.isArray(existingDoc.data().followUpHistory)
+              ? existingDoc.data().followUpHistory
+              : [];
+            if (notes) {
+              existingHistory.unshift({
+                date: new Date().toISOString().split('T')[0],
+                status,
+                note: notes,
+                by: 'Admin'
+              });
+            }
+            payload.followUpHistory = existingHistory;
+            await db.collection('insightflux_leads').doc(leadEditId.value).update(payload);
+            alert("Lead updated successfully.");
+          } else {
+            payload.createdBy = 'Admin';
+            payload.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+            payload.followUpHistory = notes ? [{
+              date: new Date().toISOString().split('T')[0],
+              status,
+              note: notes,
+              by: 'Admin'
+            }] : [];
+            await db.collection('insightflux_leads').add(payload);
+            alert("Lead assigned successfully.");
+          }
+          clearLeadForm();
+        } catch (err) {
+          console.error("Error saving lead:", err);
+          alert("Failed to save lead: " + err.message);
+        }
+      });
+    }
+
+    // --- Task Assignment creation ---
+    taskForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const assignee = document.getElementById('task-assignee').value;
+      const title = document.getElementById('task-title').value.trim();
+      const desc = document.getElementById('task-desc').value.trim();
+      const priority = document.getElementById('task-priority').value;
+      const deadline = document.getElementById('task-deadline').value;
+
+      if (!assignee) {
+        alert("Select an employee to assign this task.");
+        return;
+      }
+
+      if (!db) return;
+
+      await db.collection('insightflux_tasks').add({
+        title,
+        desc,
+        priority,
+        deadline,
+        status: 'todo',
+        assignee,
+        progress: 0,
+        uploadedFiles: [],
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+
+      taskForm.reset();
+      alert("Task assigned to " + assignee + " successfully.");
+    });
+
+    // --- Export Attendance Log CSV report ---
+    exportAttendanceBtn.addEventListener('click', async () => {
+      if (!db) return;
+      
+      const snapshot = await db.collection('insightflux_attendance').get();
+      let logs = [];
+      snapshot.forEach(doc => {
+        logs.push(doc.data());
+      });
+
+      if (logs.length === 0) {
+        alert("No attendance records found to export.");
+        return;
+      }
+
+      // Sort logs chronologically
+      logs.sort((a,b) => new Date(b.date) - new Date(a.date));
+
+      // Build CSV String content
+      let csvContent = "Employee,Date,Clock In,Clock Out,Hours Worked\r\n";
+      logs.forEach(log => {
+        csvContent += `"${log.username}","${log.date}","${log.punchIn}","${log.punchOut || 'Active Session'}","${log.duration || '--'}"\r\n`;
+      });
+
+      // Browser trigger download
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.setAttribute("href", url);
+      link.setAttribute("download", `InsightFlux_Attendance_Report_${new Date().toISOString().split('T')[0]}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    });
+
+    // --- Tab Highlighting Logic ---
+    const tabButtons = document.querySelectorAll('.admin-tab-btn');
+    tabButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        tabButtons.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        
+        currentActiveTab = btn.getAttribute('data-tab');
+        
+        // Toggle panel display
+        document.querySelectorAll('.tab-panel-admin').forEach(panel => panel.style.display = 'none');
+        document.getElementById(`tab-content-${currentActiveTab}`).style.display = 'block';
+        
+        // Hide/Show Search Bar actions depending on tab
+        if (["dashboard", "employees", "tasks", "leaves", "attendance", "clients", "leads", "quotation"].includes(currentActiveTab)) {
+          clearBtn.style.display = 'none';
+        } else {
+          clearBtn.style.display = 'block';
+        }
+
+        if (currentActiveTab === "quotation") {
+          renderQuotationPreview();
+        }
+
+        triggerTabSyncListener();
+      });
+    });
+
+    // Initial clearBtn state for default dashboard tab
+    if (clearBtn && ["dashboard", "employees", "tasks", "leaves", "attendance", "clients", "quotation"].includes(currentActiveTab)) {
+      clearBtn.style.display = 'none';
+    }
+
+    // --- Search Filtering ---
+    searchBox.addEventListener('input', (e) => {
+      filterQuery = e.target.value.trim().toLowerCase();
+      triggerTabSyncListener();
+    });
+
+    // --- Clear Collection Handler ---
+    clearBtn.addEventListener('click', async () => {
+      if (!db) return;
+      
+      const tabNames = {
+        'registrations': 'Workshop Registrations',
+        'consulting': 'Free Consulting Leads',
+        'training-applications': 'Training Applications',
+        'contacts': 'Contact Inquiries',
+        'applications': 'Job Applications'
+      };
+
+      const collectionMap = {
+        'registrations': 'insightflux_workshop_registrations',
+        'consulting': 'insightflux_consulting_leads',
+        'training-applications': 'insightflux_training_applications',
+        'contacts': 'insightflux_contacts',
+        'applications': 'insightflux_applications'
+      };
+
+      const displayName = tabNames[currentActiveTab] || currentActiveTab;
+      if (confirm(`Are you sure you want to permanently delete ALL entries in ${displayName}? This cannot be undone.`)) {
+        const collectionName = collectionMap[currentActiveTab] || `insightflux_${currentActiveTab}`;
+        try {
+          const snapshot = await db.collection(collectionName).get();
+          const batch = db.batch();
+          snapshot.forEach(doc => {
+            batch.delete(doc.ref);
+          });
+          await batch.commit();
+          alert(`Cleared all entries in ${displayName} successfully.`);
+        } catch (err) {
+          console.error("Error clearing collection:", err);
+          alert("Clear operation failed: " + err.message);
+        }
+      }
+    });
+
+    // --- Delete Record Handler for offline local tables ---
+    window.deleteRecord = function(dbKey, id) {
+      if (confirm("Are you sure you want to delete this entry?")) {
+        const fullKey = `insightflux_${dbKey}`;
+        const items = JSON.parse(localStorage.getItem(fullKey) || '[]');
+        const updated = items.filter(item => item.id !== id);
+        localStorage.setItem(fullKey, JSON.stringify(updated));
+        renderOfflineTables("");
+        renderStatsCounters();
+      }
+    };
+
+    // --- Helper Utils ---
+    function escapeHtml(text) {
+      if (!text) return '';
+      return text
+        .toString()
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    // ==========================================
+    // --- Revenue, Spends & Dashboard Charts ---
+    // ==========================================
+    const finDateInput = document.getElementById('fin-date');
+    if (finDateInput && !finDateInput.value) {
+      finDateInput.value = new Date().toISOString().split('T')[0];
+    }
+
+    const financeForm = document.getElementById('admin-finance-form');
+    if (financeForm) {
+      financeForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!db) {
+          alert("Database not connected yet.");
+          return;
+        }
+        const type = document.getElementById('fin-type').value;
+        const title = document.getElementById('fin-title').value.trim();
+        const category = document.getElementById('fin-category').value;
+        const amount = parseFloat(document.getElementById('fin-amount').value);
+        const date = document.getElementById('fin-date').value;
+        const notes = document.getElementById('fin-notes').value.trim();
+
+        if (!title || isNaN(amount) || amount < 0 || !date) {
+          alert("Please fill in all required financial fields with valid values.");
+          return;
+        }
+
+        try {
+          await db.collection('insightflux_finances').add({
+            type,
+            title,
+            category,
+            amount,
+            date,
+            notes,
+            createdAt: firebase.firestore.FieldValue.serverTimestamp()
+          });
+          financeForm.reset();
+          if (finDateInput) finDateInput.value = new Date().toISOString().split('T')[0];
+        } catch (err) {
+          console.error("Failed to save financial entry:", err);
+          alert("Error saving entry: " + err.message);
+        }
+      });
+    }
+
+    function renderFinanceTable() {
+      const tbody = document.getElementById('finance-table-body');
+      if (!tbody) return;
+      const query = (filterQuery || '').toLowerCase();
+      const filtered = financeEntriesCache.filter(item =>
+        (item.title || '').toLowerCase().includes(query) ||
+        (item.category || '').toLowerCase().includes(query) ||
+        (item.notes || '').toLowerCase().includes(query) ||
+        (item.type || '').toLowerCase().includes(query)
+      );
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state-box"><p>No revenue or spend entries recorded yet.</p></td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(item => {
+        const isRev = (item.type || '').toLowerCase() === 'revenue';
+        const badgeStyle = isRev
+          ? 'background: rgba(16, 185, 129, 0.12); color: #059669;'
+          : 'background: rgba(239, 68, 68, 0.12); color: #dc2626;';
+        const amtPrefix = isRev ? '+' : '-';
+        const amtColor = isRev ? '#059669' : '#dc2626';
+        return `
+          <tr style="border-bottom: 1px solid rgba(108, 59, 255, 0.05);">
+            <td style="padding: 0.75rem 0.5rem; font-size: 0.82rem; color: var(--text-muted);">${escapeHtml(item.date || '-')}</td>
+            <td style="padding: 0.75rem 0.5rem;"><span style="font-size:0.72rem; font-weight:700; padding:0.2rem 0.55rem; border-radius:6px; text-transform:uppercase; ${badgeStyle}">${isRev ? 'Revenue' : 'Spend'}</span></td>
+            <td style="padding: 0.75rem 0.5rem;">
+              <strong>${escapeHtml(item.title)}</strong>
+              ${item.notes ? `<div style="font-size:0.75rem; color:var(--text-muted);">${escapeHtml(item.notes)}</div>` : ''}
+            </td>
+            <td style="padding: 0.75rem 0.5rem; font-size: 0.82rem;">${escapeHtml(item.category || 'Other')}</td>
+            <td style="padding: 0.75rem 0.5rem; font-weight: 700; color: ${amtColor};">${amtPrefix}${formatINR(item.amount)}</td>
+            <td style="text-align: center; padding: 0.75rem 0.5rem;">
+              <button class="action-btn-admin" onclick="deleteCloudRecord('insightflux_finances', '${escapeHtml(item.id)}')" style="background:rgba(239, 68, 68, 0.05); color:#EF4444; border-color:rgba(239, 68, 68, 0.1);">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderFinanceCharts() {
+      if (typeof Chart === 'undefined') return;
+
+      // 1. Monthly Revenue vs Spends & Net Revenue Chart
+      const monthlyMap = {};
+      financeEntriesCache.forEach(item => {
+        const monthKey = (item.date || '').slice(0, 7) || 'Unknown';
+        if (!monthlyMap[monthKey]) monthlyMap[monthKey] = { revenue: 0, spend: 0 };
+        const amt = parseFloat(item.amount) || 0;
+        if ((item.type || '').toLowerCase() === 'revenue') monthlyMap[monthKey].revenue += amt;
+        else monthlyMap[monthKey].spend += amt;
+      });
+
+      const sortedMonths = Object.keys(monthlyMap).sort();
+      const labels = sortedMonths.length ? sortedMonths : [new Date().toISOString().slice(0, 7)];
+      const revData = labels.map(m => monthlyMap[m]?.revenue || 0);
+      const spdData = labels.map(m => monthlyMap[m]?.spend || 0);
+      const netData = labels.map((m, i) => revData[i] - spdData[i]);
+
+      const ctxRev = document.getElementById('chart-revenue-spends');
+      if (ctxRev) {
+        if (chartRevenueSpends) chartRevenueSpends.destroy();
+        chartRevenueSpends = new Chart(ctxRev, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              { label: 'Revenue (₹)', data: revData, backgroundColor: 'rgba(16, 185, 129, 0.75)', borderRadius: 6 },
+              { label: 'Spends (₹)', data: spdData, backgroundColor: 'rgba(239, 68, 68, 0.75)', borderRadius: 6 },
+              { label: 'Net Revenue (₹)', data: netData, type: 'line', borderColor: '#6C3BFF', backgroundColor: 'rgba(108, 59, 255, 0.15)', borderWidth: 2.5, tension: 0.3, fill: false }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+            scales: { y: { beginAtZero: true } }
+          }
+        });
+      }
+
+      // 2. Finance by Category Doughnut
+      const catMap = {};
+      financeEntriesCache.forEach(item => {
+        const key = `${(item.type || '').toLowerCase() === 'revenue' ? '+' : '-'} ${item.category || 'Other'}`;
+        catMap[key] = (catMap[key] || 0) + (parseFloat(item.amount) || 0);
+      });
+      const catLabels = Object.keys(catMap);
+      const catValues = catLabels.map(k => catMap[k]);
+      const ctxCat = document.getElementById('chart-finance-categories');
+      if (ctxCat) {
+        if (chartFinanceCategories) chartFinanceCategories.destroy();
+        chartFinanceCategories = new Chart(ctxCat, {
+          type: 'doughnut',
+          data: {
+            labels: catLabels.length ? catLabels : ['No Entries Yet'],
+            datasets: [{
+              data: catValues.length ? catValues : [1],
+              backgroundColor: catValues.length
+                ? ['#10B981', '#6C3BFF', '#0EA5E9', '#F59E0B', '#EF4444', '#EC4899', '#8B5CF6', '#14B8A6']
+                : ['#E2E8F0']
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
+          }
+        });
+      }
+    }
+
+    function renderOperationsChart() {
+      if (typeof Chart === 'undefined') return;
+      const ctxOps = document.getElementById('chart-operations-overview');
+      if (!ctxOps) return;
+
+      if (chartOperationsOverview) chartOperationsOverview.destroy();
+      chartOperationsOverview = new Chart(ctxOps, {
+        type: 'bar',
+        data: {
+          labels: ['Workshops', 'Consulting', 'Training', 'Contacts', 'Jobs', 'Employees', 'Clients'],
+          datasets: [{
+            label: 'Total Records',
+            data: [
+              operationsCounts.registrations,
+              operationsCounts.consulting,
+              operationsCounts.training,
+              operationsCounts.contacts,
+              operationsCounts.applications,
+              operationsCounts.employees,
+              operationsCounts.clients
+            ],
+            backgroundColor: [
+              'rgba(108, 59, 255, 0.8)',
+              'rgba(217, 4, 41, 0.8)',
+              'rgba(139, 92, 246, 0.8)',
+              'rgba(14, 165, 233, 0.8)',
+              'rgba(5, 150, 105, 0.8)',
+              'rgba(236, 72, 153, 0.8)',
+              'rgba(245, 158, 11, 0.8)'
+            ],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        }
+      });
+    }
+
+    // ==========================================
+    // --- Quotation Generator Logic ---
+    // ==========================================
+    let qtItems = [
+      { desc: 'Business Intelligence & Analytics Dashboard', qty: 1, price: 25000 }
+    ];
+
+    function initQuotationGenerator() {
+      const today = new Date();
+      const validDate = new Date(today);
+      validDate.setDate(today.getDate() + 15);
+
+      const numEl = document.getElementById('qt-number');
+      const dateEl = document.getElementById('qt-date');
+      const validEl = document.getElementById('qt-valid');
+
+      if (numEl && !numEl.value) {
+        const rand = String(Math.floor(100 + Math.random() * 900));
+        numEl.value = `QT-${today.getFullYear()}-${rand}`;
+      }
+      if (dateEl && !dateEl.value) dateEl.value = today.toISOString().split('T')[0];
+      if (validEl && !validEl.value) validEl.value = validDate.toISOString().split('T')[0];
+
+      renderQuotationItemInputs();
+      renderQuotationPreview();
+    }
+
+    function renderQuotationItemInputs() {
+      const container = document.getElementById('qt-items-container');
+      if (!container) return;
+      container.innerHTML = qtItems.map((item, idx) => `
+        <div style="display: grid; grid-template-columns: 2fr 0.7fr 1fr auto; gap: 0.45rem; align-items: center;">
+          <input type="text" class="admin-input" placeholder="Service description" value="${escapeHtml(item.desc)}" oninput="updateQuotationItem(${idx}, 'desc', this.value)" style="padding: 0.5rem 0.65rem; font-size: 0.82rem;">
+          <input type="number" class="admin-input" placeholder="Qty" min="1" value="${item.qty}" oninput="updateQuotationItem(${idx}, 'qty', this.value)" style="padding: 0.5rem 0.5rem; font-size: 0.82rem;">
+          <input type="number" class="admin-input" placeholder="Price" min="0" step="0.01" value="${item.price}" oninput="updateQuotationItem(${idx}, 'price', this.value)" style="padding: 0.5rem 0.5rem; font-size: 0.82rem;">
+          <button type="button" onclick="removeQuotationItem(${idx})" class="action-btn-admin" style="padding: 0.45rem 0.6rem; background: rgba(239,68,68,0.08); color: #dc2626; border-color: rgba(239,68,68,0.2);" title="Remove item">✕</button>
+        </div>
+      `).join('');
+    }
+
+    window.addQuotationItem = function() {
+      qtItems.push({ desc: '', qty: 1, price: 0 });
+      renderQuotationItemInputs();
+      renderQuotationPreview();
+    };
+
+    window.removeQuotationItem = function(idx) {
+      if (qtItems.length <= 1) {
+        qtItems = [{ desc: '', qty: 1, price: 0 }];
+      } else {
+        qtItems.splice(idx, 1);
+      }
+      renderQuotationItemInputs();
+      renderQuotationPreview();
+    };
+
+    window.updateQuotationItem = function(idx, field, value) {
+      if (!qtItems[idx]) return;
+      if (field === 'desc') qtItems[idx].desc = value;
+      else qtItems[idx][field] = parseFloat(value) || 0;
+      renderQuotationPreview();
+    };
+
+    window.handleQuotationLogoUpload = function(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const logoImg = document.getElementById('qt-logo-img');
+        if (logoImg) logoImg.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    window.resetQuotationLogo = function() {
+      const logoImg = document.getElementById('qt-logo-img');
+      const fileInput = document.getElementById('qt-logo-file');
+      if (logoImg) logoImg.src = 'assets/logo.jpeg';
+      if (fileInput) fileInput.value = '';
+    };
+
+    window.renderQuotationPreview = function() {
+      const currency = document.getElementById('qt-currency')?.value || '₹';
+      const fmt = (n) => currency + (Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+      const compName = document.getElementById('qt-company-name')?.value || 'InsightFlux Analytics';
+      const compDesc = document.getElementById('qt-company-desc')?.value || '';
+      const compEmail = document.getElementById('qt-company-email')?.value || '';
+      const compWebsite = document.getElementById('qt-company-website')?.value || '';
+
+      const prevCompName = document.getElementById('prev-qt-company-name');
+      const prevCompDesc = document.getElementById('prev-qt-company-desc');
+      const prevCompContact = document.getElementById('prev-qt-company-contact');
+      const prevSignComp = document.getElementById('prev-qt-signatory-company');
+      if (prevCompName) prevCompName.textContent = compName;
+      if (prevCompDesc) prevCompDesc.textContent = compDesc;
+      if (prevCompContact) prevCompContact.textContent = [compEmail, compWebsite].filter(Boolean).join('  |  ');
+      if (prevSignComp) prevSignComp.textContent = compName;
+
+      const qtNum = document.getElementById('qt-number')?.value || 'QT-2026-001';
+      const qtDate = document.getElementById('qt-date')?.value || '-';
+      const qtValid = document.getElementById('qt-valid')?.value || '-';
+      const clientName = document.getElementById('qt-client-name')?.value || 'Client / Company Name';
+      const clientEmail = document.getElementById('qt-client-email')?.value || '';
+      const clientPhone = document.getElementById('qt-client-phone')?.value || '';
+      const clientAddr = document.getElementById('qt-client-address')?.value || '';
+      const taxRate = parseFloat(document.getElementById('qt-tax')?.value) || 0;
+      const discount = parseFloat(document.getElementById('qt-discount')?.value) || 0;
+      const notes = document.getElementById('qt-notes')?.value || '';
+
+      document.getElementById('prev-qt-number').textContent = qtNum;
+      document.getElementById('prev-qt-date').textContent = qtDate;
+      document.getElementById('prev-qt-valid').textContent = qtValid;
+      document.getElementById('prev-qt-client-name').textContent = clientName;
+      document.getElementById('prev-qt-client-contact').textContent = [clientEmail, clientPhone].filter(Boolean).join('  |  ');
+      document.getElementById('prev-qt-client-address').textContent = clientAddr;
+      document.getElementById('prev-qt-notes').textContent = notes;
+
+      let subtotal = 0;
+      const tbody = document.getElementById('prev-qt-items-body');
+      tbody.innerHTML = qtItems.map((item, idx) => {
+        const lineTotal = (Number(item.qty) || 0) * (Number(item.price) || 0);
+        subtotal += lineTotal;
+        return `
+          <tr style="border-bottom: 1px solid #e2e8f0;">
+            <td style="padding: 0.65rem 0.75rem; color: #64748b;">${idx + 1}</td>
+            <td style="padding: 0.65rem 0.75rem; font-weight: 600; color: #0f172a;">${escapeHtml(item.desc || 'Service Item')}</td>
+            <td style="padding: 0.65rem 0.75rem; text-align: center;">${Number(item.qty) || 0}</td>
+            <td style="padding: 0.65rem 0.75rem; text-align: right;">${fmt(item.price)}</td>
+            <td style="padding: 0.65rem 0.75rem; text-align: right; font-weight: 700;">${fmt(lineTotal)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const taxable = Math.max(0, subtotal - discount);
+      const taxAmt = taxable * (taxRate / 100);
+      const grandTotal = taxable + taxAmt;
+
+      document.getElementById('prev-qt-subtotal').textContent = fmt(subtotal);
+      document.getElementById('prev-qt-discount').textContent = '-' + fmt(discount);
+      document.getElementById('prev-qt-discount-row').style.display = discount > 0 ? 'flex' : 'none';
+      document.getElementById('prev-qt-tax-rate').textContent = taxRate;
+      document.getElementById('prev-qt-tax-amt').textContent = fmt(taxAmt);
+      document.getElementById('prev-qt-total').textContent = fmt(grandTotal);
+    };
+
+    window.downloadQuotationPDF = async function() {
+      renderQuotationPreview();
+      const sheet = document.getElementById('quotation-preview-sheet');
+      const qtNum = (document.getElementById('qt-number')?.value || 'Quotation').replace(/[^a-zA-Z0-9_-]/g, '_');
+
+      if (typeof html2canvas === 'undefined' || !window.jspdf) {
+        alert("PDF library still loading or offline. Opening Print dialog instead so you can Save as PDF.");
+        printQuotation();
+        return;
+      }
+
+      try {
+        const canvas = await html2canvas(sheet, {
+          scale: 2,
+          useCORS: true,
+          allowTaint: true,
+          backgroundColor: '#ffffff'
+        });
+        const imgData = canvas.toDataURL('image/png');
+        const { jsPDF } = window.jspdf;
+        const pdf = new jsPDF('p', 'mm', 'a4');
+        const pageWidth = pdf.internal.pageSize.getWidth();
+        const margin = 10;
+        const imgWidth = pageWidth - margin * 2;
+        const imgHeight = (canvas.height * imgWidth) / canvas.width;
+        pdf.addImage(imgData, 'PNG', margin, margin, imgWidth, imgHeight);
+        pdf.save(`InsightFlux_Quotation_${qtNum}.pdf`);
+      } catch (err) {
+        console.error("PDF generation error:", err);
+        alert("Could not generate PDF directly (" + err.message + "). Opening Print / Save as PDF instead.");
+        printQuotation();
+      }
+    };
+
+    window.printQuotation = function() {
+      renderQuotationPreview();
+      const sheetHTML = document.getElementById('quotation-preview-sheet').outerHTML;
+      const win = window.open('', '_blank', 'width=900,height=700');
+      if (!win) {
+        alert("Please allow pop-ups to print the quotation.");
+        return;
+      }
+      win.document.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+          <title>InsightFlux Analytics - Quotation</title>
+          <style>
+            body { margin: 0; padding: 20px; background: #fff; font-family: Arial, sans-serif; }
+            @media print { body { padding: 0; } }
+          </style>
+        </head>
+        <body>${sheetHTML}</body>
+        </html>
+      `);
+      win.document.close();
+      win.focus();
+      setTimeout(() => win.print(), 400);
+    };
+
+    initQuotationGenerator();
+
+    // --- Theme Control ---
+    function applySavedTheme() {
+      const currentTheme = localStorage.getItem('theme') || 'dark';
+      if (currentTheme === 'dark') {
+        document.body.classList.add('dark-theme');
+      } else {
+        document.body.classList.remove('dark-theme');
+      }
+    }
+
+    if (themeToggle) {
+      themeToggle.addEventListener('click', () => {
+        document.body.classList.toggle('dark-theme');
+        const isDark = document.body.classList.contains('dark-theme');
+        localStorage.setItem('theme', isDark ? 'dark' : 'light');
+      });
+    }
+
+    applySavedTheme();
+    
+    // Check session
+    checkAuthState();
+  </script>
+
+  <!-- Employee Photo Preview Modal -->
+  <div id="emp-photo-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); backdrop-filter:blur(6px); z-index:9999; align-items:center; justify-content:center; padding: 1rem;">
+    <div style="background:var(--card-bg, #111827); border:1px solid rgba(108, 59, 255, 0.2); border-radius:20px; padding:1.75rem; max-width:420px; width:100%; max-height:90vh; overflow-y:auto; text-align:center; box-shadow:0 20px 50px rgba(0,0,0,0.5); position:relative;">
+      <button onclick="closePhotoPreviewModal()" style="position:absolute; top:12px; right:16px; background:none; border:none; color:#94a3b8; font-size:1.25rem; cursor:pointer;"><i class="fa-solid fa-xmark"></i></button>
+      <h3 id="photo-modal-name" style="margin-top:0; font-size:1.2rem; color:var(--text-color, #f8fafc); margin-bottom:0.25rem;">Employee Photo</h3>
+      <p id="photo-modal-role" style="font-size:0.85rem; color:var(--primary-purple); margin-bottom:1.25rem; font-weight:600;">Role</p>
+      <div id="photo-modal-img-container" style="width:180px; height:180px; margin:0 auto 1.25rem; border-radius:50%; overflow:hidden; border:3px solid var(--primary-purple); box-shadow:0 8px 25px rgba(108, 59, 255, 0.3); display:flex; align-items:center; justify-content:center; background:#1e293b;">
+        <img id="photo-modal-img" src="" alt="Profile Photo" style="width:100%; height:100%; object-fit:cover; display:none;" />
+        <span id="photo-modal-fallback" style="font-size:3.5rem; font-weight:bold; color:white; display:none;"></span>
+      </div>
+      <p id="photo-modal-email" style="font-size:0.8rem; color:#94a3b8; font-family:monospace; margin-bottom:1rem;"></p>
+      <button onclick="closePhotoPreviewModal()" class="btn btn-secondary" style="padding:0.45rem 1.5rem; font-size:0.85rem;">Close Viewer</button>
+    </div>
+  </div>
+</body>
+</html>

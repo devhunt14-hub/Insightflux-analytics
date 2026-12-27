@@ -1,0 +1,1625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>InsightFlux | Trainer Portal</title>
+  
+  <!-- Google Fonts: Lexend (HIT) & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@300;400;500;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Firebase SDK Compat -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <script src="js/firebase-helper.js"></script>
+
+  <style>
+    :root {
+      --primary-color: #ed6f26;
+      --primary-dark: #002147;
+      --primary-light: #fff3ec;
+      --bg-color: #f4f7fb;
+      --panel-color: #FFFFFF;
+      --text-main: #002147;
+      --text-muted: #526071;
+      --border-color: #E2E8F0;
+      --shadow-sm: 0 1px 3px rgba(0, 33, 71, 0.05);
+      --shadow-md: 0 4px 6px -1px rgba(0, 33, 71, 0.06), 0 2px 4px -1px rgba(0, 33, 71, 0.04);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Lexend', sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+    }
+
+    /* Auth Styling */
+    .auth-container {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      padding: 1.5rem;
+    }
+
+    .auth-card {
+      background: var(--panel-color);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      box-shadow: var(--shadow-md);
+      padding: 2.5rem;
+      width: 100%;
+      max-width: 420px;
+      text-align: center;
+    }
+
+    .auth-logo {
+      font-family: 'Outfit', sans-serif;
+      font-size: 2.2rem;
+      font-weight: 800;
+      color: var(--primary-color);
+      margin-bottom: 0.5rem;
+      letter-spacing: -0.02em;
+    }
+
+    .auth-logo span {
+      color: var(--text-main);
+    }
+
+    .auth-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-bottom: 1.5rem;
+    }
+
+    .form-group {
+      margin-bottom: 1.25rem;
+      text-align: left;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 0.5rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .form-input, select, textarea {
+      width: 100%;
+      padding: 0.75rem 1rem;
+      border: 1px solid var(--border-color);
+      background: #FFF;
+      color: var(--text-main);
+      border-radius: 8px;
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+
+    .form-input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--primary-color);
+      box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.1);
+    }
+
+    .btn {
+      padding: 0.75rem 1.5rem;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: inherit;
+      border: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+    }
+
+    .btn-primary {
+      background-color: var(--primary-color);
+      color: white;
+      box-shadow: 0 2px 10px rgba(124, 58, 237, 0.2);
+    }
+
+    .btn-primary:hover {
+      background-color: var(--primary-dark);
+    }
+
+    .btn-secondary {
+      background-color: var(--primary-light);
+      color: var(--primary-color);
+    }
+
+    .btn-secondary:hover {
+      background-color: #EDE9FE;
+    }
+
+    .btn-danger {
+      background-color: #FEF2F2;
+      color: #EF4444;
+    }
+
+    .btn-danger:hover {
+      background-color: #FEE2E2;
+    }
+
+    /* Main Portal Layout */
+    .portal-layout {
+      display: flex;
+      width: 100%;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 260px;
+      background: var(--panel-color);
+      border-right: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      padding: 2rem 1.25rem;
+      flex-shrink: 0;
+    }
+
+    .sidebar-brand {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.8rem;
+      font-weight: 800;
+      color: var(--primary-color);
+      margin-bottom: 2.5rem;
+      padding-left: 0.5rem;
+    }
+
+    .sidebar-brand span {
+      color: var(--text-main);
+    }
+
+    .sidebar-section-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 0.75rem;
+      padding-left: 0.5rem;
+    }
+
+    .sidebar-menu {
+      list-style: none;
+      margin-bottom: 2rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+
+    .sidebar-item button {
+      width: 100%;
+      text-align: left;
+      background: none;
+      border: none;
+      padding: 0.65rem 0.85rem;
+      border-radius: 8px;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      transition: all 0.2s;
+    }
+
+    .sidebar-item button:hover {
+      background: #F3F4F6;
+      color: var(--text-main);
+    }
+
+    .sidebar-item.active button {
+      background: var(--primary-light);
+      color: var(--primary-color);
+    }
+
+    .sidebar-item button i {
+      font-size: 1.1rem;
+      width: 20px;
+    }
+
+    /* Main Panel Content */
+    .main-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .panel-header {
+      background: var(--panel-color);
+      border-bottom: 1px solid var(--border-color);
+      height: 64px;
+      padding: 0 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .mobile-menu-toggle {
+      display: none;
+      background: rgba(108, 59, 255, 0.08);
+      border: 1px solid var(--border-color);
+      color: var(--primary-color);
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .mobile-menu-toggle:hover {
+      background: rgba(108, 59, 255, 0.15);
+    }
+
+    /* Mobile Sidebar Overlay */
+    .sidebar-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(15, 23, 42, 0.5);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      z-index: 1040;
+      opacity: 0;
+      visibility: hidden;
+      transition: all 0.3s ease;
+    }
+
+    .sidebar-overlay.active {
+      opacity: 1;
+      visibility: visible;
+    }
+
+    @media (max-width: 992px) {
+      .sidebar {
+        position: fixed;
+        top: 0;
+        left: -280px;
+        width: 270px;
+        height: 100vh;
+        z-index: 1050;
+        box-shadow: 10px 0 30px rgba(0, 0, 0, 0.15);
+        transition: left 0.3s ease;
+        overflow-y: auto;
+      }
+
+      .sidebar.active {
+        left: 0;
+      }
+
+      .mobile-menu-toggle {
+        display: flex;
+      }
+
+      .panel-header {
+        padding: 0 1.25rem;
+      }
+
+      .panel-content {
+        padding: 1.25rem;
+      }
+    }
+
+
+    .trainer-profile-badge {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 0.88rem;
+      font-weight: 600;
+    }
+
+    .trainer-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: var(--primary-light);
+      color: var(--primary-color);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+    }
+
+    .panel-content {
+      padding: 2rem;
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    /* Stats Grid */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1.5rem;
+      margin-bottom: 2rem;
+    }
+
+    .metric-card {
+      background: var(--panel-color);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .metric-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: var(--primary-light);
+      color: var(--primary-color);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+    }
+
+    .metric-details span {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 0.25rem;
+    }
+
+    .metric-details h3 {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.5rem;
+      font-weight: 700;
+    }
+
+    /* Split layout */
+    .split-layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 2rem;
+      align-items: start;
+    }
+
+    @media (min-width: 992px) {
+      .split-layout {
+        grid-template-columns: 1.2fr 2fr;
+      }
+    }
+
+    .card {
+      background: var(--panel-color);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      padding: 1.5rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .card-title {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-bottom: 1.25rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Trainer Table Styling */
+    .trainer-table-wrapper {
+      background: var(--panel-color);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .trainer-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.88rem;
+    }
+
+    .trainer-table th {
+      background: #F9FAFB;
+      padding: 0.85rem 1rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .trainer-table td {
+      padding: 0.85rem 1rem;
+      border-bottom: 1px solid var(--border-color);
+      vertical-align: middle;
+    }
+
+    .trainer-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-block;
+      padding: 0.25rem 0.5rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      border-radius: 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+
+    .badge-success {
+      background: #ECFDF5;
+      color: #10B981;
+      border: 1px solid #A7F3D0;
+    }
+
+    .badge-error {
+      background: #FEF2F2;
+      color: #EF4444;
+      border: 1px solid #FCA5A5;
+    }
+
+    /* Question builder list */
+    .q-builder-item {
+      background: #F9FAFB;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 1rem;
+      margin-bottom: 0.75rem;
+      position: relative;
+    }
+
+    .q-builder-remove {
+      position: absolute;
+      top: 0.75rem;
+      right: 0.75rem;
+      color: #EF4444;
+      cursor: pointer;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Trainer Login Screen -->
+  <div id="trainer-auth-screen" class="auth-container">
+    <div class="auth-card">
+      <div class="auth-logo">Insight<span>Flux</span></div>
+      <h2 class="auth-title">Trainer Login</h2>
+      <div id="auth-error" style="color: #ef4444; font-size: 0.82rem; margin-bottom: 1.25rem; font-weight: 600; display: none;"></div>
+      
+      <form id="trainer-login-form">
+        <div class="form-group">
+          <label for="login-username">Username</label>
+          <input type="text" id="login-username" class="form-input" placeholder="e.g. trainer" required autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label for="login-password">Password</label>
+          <input type="password" id="login-password" class="form-input" placeholder="••••••••" required autocomplete="current-password">
+        </div>
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Verify Credentials</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Trainer Workspace Layout -->
+  <div id="trainer-portal-layout" class="portal-layout hidden">
+    <!-- Sidebar Backdrop Overlay -->
+    <div id="trainer-sidebar-overlay" class="sidebar-overlay"></div>
+
+    <!-- Left Sidebar -->
+    <aside class="sidebar" id="trainer-sidebar">
+      <div class="sidebar-brand">Insight<span>Flux</span></div>
+      
+      <div class="sidebar-section-title">Trainer Dashboard</div>
+      <ul class="sidebar-menu">
+        <li class="sidebar-item active" data-tab="dashboard">
+          <button><i class="fa-solid fa-house"></i> Overview</button>
+        </li>
+        <li class="sidebar-item" data-tab="students">
+          <button><i class="fa-solid fa-user-graduate"></i> Manage Students</button>
+        </li>
+        <li class="sidebar-item" data-tab="assessments">
+          <button><i class="fa-solid fa-file-signature"></i> Manage Tests</button>
+        </li>
+        <li class="sidebar-item" data-tab="courses">
+          <button><i class="fa-solid fa-video"></i> Manage Courses</button>
+        </li>
+        <li class="sidebar-item" data-tab="tasks">
+          <button><i class="fa-solid fa-tasks"></i> Daily Tasks</button>
+        </li>
+        <li class="sidebar-item" data-tab="violations">
+          <button><i class="fa-solid fa-shield-halved"></i> Cheating & Reports</button>
+        </li>
+        <li class="sidebar-item" data-tab="profile">
+          <button><i class="fa-solid fa-user-gear"></i> My Profile</button>
+        </li>
+      </ul>
+
+      <ul class="sidebar-menu" style="margin-top: auto; margin-bottom: 0;">
+        <li class="sidebar-item">
+          <button id="trainer-logout-btn" style="color: #ef4444;"><i class="fa-solid fa-right-from-bracket"></i> Log out</button>
+        </li>
+      </ul>
+    </aside>
+
+    <!-- Main Panel -->
+    <main class="main-panel">
+      <header class="panel-header">
+        <button id="trainer-mobile-toggle" class="mobile-menu-toggle" aria-label="Toggle sidebar menu">
+          <i class="fa-solid fa-bars"></i>
+        </button>
+
+        <div class="trainer-profile-badge" style="margin-left: auto;">
+          <div id="trainer-avatar-initials" class="trainer-avatar">TR</div>
+          <span id="trainer-display-name">Lead Academy Instructor</span>
+        </div>
+      </header>
+
+      <div class="panel-content">
+        
+        <!-- Tab 1: Dashboard -->
+        <div id="tab-content-dashboard" class="tab-panel">
+          <h2 style="font-family:'Outfit',sans-serif; font-size:1.5rem; font-weight:800; margin-bottom:1.5rem;">Academic Performance Dashboard</h2>
+          
+          <div class="metrics-grid">
+            <div class="metric-card">
+              <div class="metric-icon"><i class="fa-solid fa-user-graduate"></i></div>
+              <div class="metric-details">
+                <span>Active Students</span>
+                <h3 id="stat-students-count">0</h3>
+              </div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-icon" style="background:#EEF2FF; color:#4F46E5;"><i class="fa-solid fa-clipboard-list"></i></div>
+              <div class="metric-details">
+                <span>Assessments Assigned</span>
+                <h3 id="stat-tests-count">0</h3>
+              </div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-icon" style="background:#ECFDF5; color:#10B981;"><i class="fa-solid fa-circle-play"></i></div>
+              <div class="metric-details">
+                <span>Video Sessions</span>
+                <h3 id="stat-courses-count">0</h3>
+              </div>
+            </div>
+            <div class="metric-card">
+              <div class="metric-icon" style="background:#FEF2F2; color:#EF4444;"><i class="fa-solid fa-circle-exclamation"></i></div>
+              <div class="metric-details">
+                <span>Security Infractions</span>
+                <h3 id="stat-violations-count">0</h3>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top: 1.5rem;">
+            <h3 class="card-title">Recent Test Submissions & Violations</h3>
+            <div class="trainer-table-wrapper">
+              <table class="trainer-table">
+                <thead>
+                  <tr>
+                    <th>Student Name</th>
+                    <th>Assessment Title</th>
+                    <th>Score</th>
+                    <th>Verification Date</th>
+                    <th>Status</th>
+                    <th>Infraction Detail</th>
+                  </tr>
+                </thead>
+                <tbody id="dashboard-recent-submissions">
+                  <tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:2rem;">No assessments completed yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Manage Students -->
+        <div id="tab-content-students" class="tab-panel hidden">
+          <div class="split-layout">
+            <!-- Left: Add Student Form -->
+            <div class="card">
+              <h3 class="card-title">Add Student Profile</h3>
+              <form id="trainer-student-form">
+                <div class="form-group">
+                  <label for="student-name">Student Full Name</label>
+                  <input type="text" id="student-name" placeholder="e.g. John Miller" required>
+                </div>
+                <div class="form-group">
+                  <label for="student-username">Portal Username</label>
+                  <input type="text" id="student-username" placeholder="e.g. john_m" required>
+                </div>
+                <div class="form-group">
+                  <label for="student-password">Portal Access Password</label>
+                  <input type="text" id="student-password" placeholder="e.g. pass123" required>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;"><i class="fa-solid fa-user-plus"></i> Save Student Login</button>
+              </form>
+            </div>
+            <!-- Right: Students Directory Table -->
+            <div>
+              <h3 class="card-title" style="margin-bottom: 0.75rem;">Active Students Directory</h3>
+              <div class="trainer-table-wrapper">
+                <table class="trainer-table">
+                  <thead>
+                    <tr>
+                      <th>Full Name</th>
+                      <th>Username</th>
+                      <th>Password</th>
+                      <th style="text-align: center;">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="students-table-body">
+                    <!-- Dynamically loaded -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 3: Manage Tests -->
+        <div id="tab-content-assessments" class="tab-panel hidden">
+          <div class="split-layout">
+            <!-- Left: Create Quiz Form -->
+            <div class="card" style="max-height: 80vh; overflow-y: auto;">
+              <h3 class="card-title">Design New Assessment</h3>
+              <form id="trainer-test-form">
+                <div class="form-group">
+                  <label for="test-title">Assessment Title</label>
+                  <input type="text" id="test-title" placeholder="e.g. React Hook Mechanics" required>
+                </div>
+                <div class="form-group">
+                  <label for="test-desc">Brief Overview</label>
+                  <textarea id="test-desc" rows="2" placeholder="Assess state, reconciling, fiber tree..." required></textarea>
+                </div>
+                <div class="form-group">
+                  <label for="test-duration">Timer Limit (Minutes)</label>
+                  <input type="number" id="test-duration" placeholder="e.g. 5" min="1" required>
+                </div>
+                
+                <h4 style="font-size: 0.85rem; font-weight:700; margin-top:1.5rem; margin-bottom:0.75rem; border-top:1px solid var(--border-color); padding-top:1rem;">Assessment Questions</h4>
+                <div id="quiz-questions-builder-list">
+                  <!-- Dynamically appended questions -->
+                </div>
+                <button type="button" class="btn btn-secondary" onclick="addQuestionToBuilderForm()" style="width: 100%; font-size: 0.8rem; padding: 0.5rem; margin-bottom: 1.5rem;"><i class="fa-solid fa-plus"></i> Add Question Option</button>
+                
+                <button type="submit" class="btn btn-primary" style="width: 100%;"><i class="fa-solid fa-floppy-disk"></i> Deploy Assessment</button>
+              </form>
+            </div>
+            <!-- Right: Assessments Directory -->
+            <div>
+              <h3 class="card-title" style="margin-bottom: 0.75rem;">Assigned assessments</h3>
+              <div id="assessments-list-tbody" style="display:flex; flex-direction:column; gap:1rem;">
+                <!-- Dynamically loaded -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 4: Manage Courses -->
+        <div id="tab-content-courses" class="tab-panel hidden">
+          <div class="split-layout">
+            <!-- Left: Add Video Course Form -->
+            <div class="card">
+              <h3 class="card-title">Add Course Session</h3>
+              <form id="trainer-course-form">
+                <div class="form-group">
+                  <label for="course-title">Session Title</label>
+                  <input type="text" id="course-title" placeholder="e.g. JavaScript Arrays Masterclass" required>
+                </div>
+                <div class="form-group">
+                  <label for="course-duration">Duration Description</label>
+                  <input type="text" id="course-duration" placeholder="e.g. 2 Hours • 4 Modules" required>
+                </div>
+                <div class="form-group">
+                  <label for="course-desc">Brief Overview</label>
+                  <textarea id="course-desc" rows="3" placeholder="Explain details of push, pop, slice, splice methods..." required></textarea>
+                </div>
+                <div class="form-group">
+                  <label for="course-video">YouTube Embed Link</label>
+                  <input type="url" id="course-video" placeholder="https://www.youtube.com/embed/..." required>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;"><i class="fa-solid fa-circle-plus"></i> Publish Training Video</button>
+              </form>
+            </div>
+            <!-- Right: Training Sessions Directory -->
+            <div>
+              <h3 class="card-title" style="margin-bottom: 0.75rem;">Active Video Catalog</h3>
+              <div class="trainer-table-wrapper">
+                <table class="trainer-table">
+                  <thead>
+                    <tr>
+                      <th>Session Detail</th>
+                      <th>Duration</th>
+                      <th>YouTube Embed Link</th>
+                      <th style="text-align: center;">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="courses-table-body">
+                    <!-- Dynamically loaded -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 5: Daily Tasks -->
+        <div id="tab-content-tasks" class="tab-panel hidden">
+          <div class="split-layout">
+            <!-- Left: Add Task Form -->
+            <div class="card">
+              <h3 class="card-title">Add Daily Task</h3>
+              <form id="trainer-task-form">
+                <div class="form-group">
+                  <label for="task-title">Task Title</label>
+                  <input type="text" id="task-title" placeholder="e.g. Debounce Utility Code" required>
+                </div>
+                <div class="form-group">
+                  <label for="task-desc">Task Description & Requirements</label>
+                  <textarea id="task-desc" rows="4" placeholder="Write a debounce function that throttles consecutive events..." required></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;"><i class="fa-solid fa-plus"></i> Publish Daily Task</button>
+              </form>
+            </div>
+            <!-- Right: Active Tasks List -->
+            <div>
+              <h3 class="card-title" style="margin-bottom: 0.75rem;">Active Tasks Directory</h3>
+              <div class="trainer-table-wrapper">
+                <table class="trainer-table">
+                  <thead>
+                    <tr>
+                      <th>Title</th>
+                      <th>Description</th>
+                      <th style="text-align: center;">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="tasks-table-body">
+                    <!-- Dynamically loaded -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 6: Cheating & Reports -->
+        <div id="tab-content-violations" class="tab-panel hidden">
+          <div class="card">
+            <h3 class="card-title">Students Performance Logs & Security Violations Tracker</h3>
+            <div class="trainer-table-wrapper">
+              <table class="trainer-table">
+                <thead>
+                  <tr>
+                    <th>Student Name</th>
+                    <th>Assessment Title</th>
+                    <th>Score</th>
+                    <th>Verification Date</th>
+                    <th>Status</th>
+                    <th>Infraction Detail</th>
+                    <th style="text-align: center;">Action</th>
+                  </tr>
+                </thead>
+                <tbody id="violations-table-body">
+                  <!-- Dynamically loaded -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 7: My Profile -->
+        <div id="tab-content-profile" class="tab-panel hidden" style="max-width: 600px; margin: 0 auto;">
+          <div class="card">
+            <h3 class="card-title">Trainer Profile Settings</h3>
+            <div style="display: flex; gap: 1.5rem; align-items: center; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border-color); margin-bottom: 1.5rem;">
+              <div id="profile-page-avatar" class="trainer-avatar" style="width: 64px; height: 64px; font-size: 1.8rem; border-radius: 12px;">TR</div>
+              <div>
+                <h4 id="profile-page-name" style="font-family:'Outfit',sans-serif; font-size: 1.15rem; font-weight: 700;">Trainer Name</h4>
+                <p style="font-size: 0.78rem; color: var(--text-muted); font-weight:600; text-transform:uppercase; letter-spacing:0.05em; color:var(--primary-color);">Instructor Account</p>
+              </div>
+            </div>
+            
+            <form id="trainer-profile-settings-form">
+              <div class="form-group">
+                <label for="profile-name">Full Name</label>
+                <input type="text" id="profile-name" required>
+              </div>
+              <div class="form-group">
+                <label for="profile-password">Access Password</label>
+                <input type="text" id="profile-password" required>
+              </div>
+              <div class="form-group">
+                <label for="profile-specialization">Academic Specializations</label>
+                <input type="text" id="profile-specialization" placeholder="e.g. JavaScript, Algorithms, System Architecture" required>
+                <span style="font-size: 0.72rem; color: var(--text-muted); display: block; margin-top: 0.25rem;">Enter comma-separated areas of teaching expertise.</span>
+              </div>
+              <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 1rem;"><i class="fa-solid fa-user-check"></i> Save Profile Settings</button>
+            </form>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // --- State ---
+    let db = null;
+    let loggedInTrainer = sessionStorage.getItem('trainer_logged_in') || null;
+    let activeListeners = {};
+    let questionsBuilderArray = [];
+
+    // Selectors
+    const authScreen = document.getElementById('trainer-auth-screen');
+    const portalLayout = document.getElementById('trainer-portal-layout');
+    const loginForm = document.getElementById('trainer-login-form');
+    const loginError = document.getElementById('auth-error');
+    const logoutBtn = document.getElementById('trainer-logout-btn');
+    const sidebarItems = document.querySelectorAll('.sidebar-item');
+    const tabPanels = document.querySelectorAll('.tab-panel');
+
+    // Forms
+    const studentForm = document.getElementById('trainer-student-form');
+    const testForm = document.getElementById('trainer-test-form');
+    const courseForm = document.getElementById('trainer-course-form');
+    const taskForm = document.getElementById('trainer-task-form');
+
+    // Establish Firebase link
+    if (window.db) {
+      db = window.db;
+      checkAuthState();
+    }
+
+    window.addEventListener('firebaseReady', (e) => {
+      db = e.detail.db;
+      checkAuthState();
+    });
+
+    // Login Form Submit
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      loginError.style.display = 'none';
+      const u = document.getElementById('login-username').value.trim().toLowerCase();
+      const p = document.getElementById('login-password').value;
+
+      if (!db) {
+        loginError.style.display = 'block';
+        loginError.textContent = "Connecting to database. Please wait...";
+        return;
+      }
+
+      try {
+        const doc = await db.collection('insightflux_trainers').doc(u).get();
+        if (doc.exists && doc.data().pass === p) {
+          sessionStorage.setItem('trainer_logged_in', u);
+          loggedInTrainer = u;
+          loginForm.reset();
+          checkAuthState();
+        } else {
+          loginError.style.display = 'block';
+          loginError.textContent = "Invalid username or password!";
+        }
+      } catch (err) {
+        console.error(err);
+        loginError.style.display = 'block';
+        loginError.textContent = "Authentication Error.";
+      }
+    });
+
+    // Logout
+    logoutBtn.addEventListener('click', () => {
+      sessionStorage.removeItem('trainer_logged_in');
+      loggedInTrainer = null;
+      unsubscribeAll();
+      checkAuthState();
+    });
+
+    async function checkAuthState() {
+      if (loggedInTrainer) {
+        authScreen.classList.add('hidden');
+        portalLayout.classList.remove('hidden');
+        if (db) {
+          setupDatabaseListeners();
+          
+          try {
+            const doc = await db.collection('insightflux_trainers').doc(loggedInTrainer).get();
+            if (doc.exists) {
+              const data = doc.data();
+              const name = data.name || loggedInTrainer;
+              document.getElementById('trainer-display-name').textContent = name;
+              const initials = name.split(' ').map(n => n[0]).join('').toUpperCase().substring(0, 2);
+              document.getElementById('trainer-avatar-initials').textContent = initials;
+
+              // Prefill profile page inputs
+              document.getElementById('profile-page-name').textContent = name;
+              document.getElementById('profile-page-avatar').textContent = initials;
+              document.getElementById('profile-name').value = name;
+              document.getElementById('profile-password').value = data.pass || '';
+              document.getElementById('profile-specialization').value = data.specialization || '';
+            } else {
+              document.getElementById('trainer-display-name').textContent = loggedInTrainer;
+              document.getElementById('trainer-avatar-initials').textContent = loggedInTrainer.substring(0, 2).toUpperCase();
+            }
+          } catch (err) {
+            console.error(err);
+          }
+        }
+      } else {
+        authScreen.classList.remove('hidden');
+        portalLayout.classList.add('hidden');
+        unsubscribeAll();
+      }
+    }
+
+    // Sidebar navigation & Mobile Toggle
+    const trainerSidebar = document.getElementById('trainer-sidebar');
+    const trainerSidebarOverlay = document.getElementById('trainer-sidebar-overlay');
+    const trainerMobileToggle = document.getElementById('trainer-mobile-toggle');
+
+    function closeTrainerMobileSidebar() {
+      if (trainerSidebar) trainerSidebar.classList.remove('active');
+      if (trainerSidebarOverlay) trainerSidebarOverlay.classList.remove('active');
+    }
+
+    if (trainerMobileToggle && trainerSidebar) {
+      trainerMobileToggle.addEventListener('click', () => {
+        trainerSidebar.classList.toggle('active');
+        if (trainerSidebarOverlay) trainerSidebarOverlay.classList.toggle('active');
+      });
+    }
+
+    if (trainerSidebarOverlay) {
+      trainerSidebarOverlay.addEventListener('click', closeTrainerMobileSidebar);
+    }
+
+    sidebarItems.forEach(item => {
+      item.addEventListener('click', () => {
+        sidebarItems.forEach(i => i.classList.remove('active'));
+        item.classList.add('active');
+        const tab = item.getAttribute('data-tab');
+        
+        tabPanels.forEach(p => p.classList.add('hidden'));
+        const targetPanel = document.getElementById(`tab-content-${tab}`);
+        if (targetPanel) targetPanel.classList.remove('hidden');
+
+        closeTrainerMobileSidebar();
+      });
+    });
+
+    // --- Dynamic Question Builder Engine ---
+    // --- Dynamic Question Builder Engine ---
+    window.addQuestionToBuilderForm = function() {
+      const listContainer = document.getElementById('quiz-questions-builder-list');
+      const idx = questionsBuilderArray.length;
+      questionsBuilderArray.push({ type: 'mcq', q: '', options: ['', '', '', ''], answer: 0 });
+
+      const item = document.createElement('div');
+      item.className = 'q-builder-item';
+      item.id = `q-builder-item-${idx}`;
+      item.innerHTML = `
+        <span class="q-builder-remove" onclick="removeQuestionFromBuilder(${idx})"><i class="fa-solid fa-trash"></i></span>
+        
+        <div style="display: flex; gap: 1rem; align-items: center; margin-bottom: 0.75rem;">
+          <div style="flex: 1;">
+            <label style="font-size: 0.7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Question Type</label>
+            <select onchange="updateQuestionType(${idx}, this.value)" style="padding: 0.4rem 0.6rem; font-size: 0.85rem; width: 100%;">
+              <option value="mcq">Multiple Choice Question (MCQ)</option>
+              <option value="coding">Coding Problem (IDE)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:0.75rem;">
+          <label style="font-size:0.7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Question / Problem Statement</label>
+          <textarea placeholder="Enter question description or coding problem requirements..." oninput="updateBuilderQuestionText(${idx}, this.value)" required style="width: 100%; border: 1px solid var(--border-color); border-radius: 8px; padding: 0.5rem 0.75rem; font-family: inherit; font-size: 0.9rem;" rows="3"></textarea>
+        </div>
+
+        <!-- MCQ Specific Fields -->
+        <div id="mcq-fields-${idx}">
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap:0.5rem; margin-bottom:0.75rem;">
+            <input type="text" placeholder="Option 1" oninput="updateBuilderOption(${idx}, 0, this.value)" required>
+            <input type="text" placeholder="Option 2" oninput="updateBuilderOption(${idx}, 1, this.value)" required>
+            <input type="text" placeholder="Option 3" oninput="updateBuilderOption(${idx}, 2, this.value)" required>
+            <input type="text" placeholder="Option 4" oninput="updateBuilderOption(${idx}, 3, this.value)" required>
+          </div>
+          <div class="form-group" style="margin-bottom:0;">
+            <label style="font-size:0.7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Correct Answer Option</label>
+            <select onchange="updateBuilderAnswer(${idx}, this.value)" required style="padding:0.4rem 0.6rem; width: 100%;">
+              <option value="0">Option 1</option>
+              <option value="1">Option 2</option>
+              <option value="2">Option 3</option>
+              <option value="3">Option 4</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Coding Specific Fields -->
+        <div id="coding-fields-${idx}" class="hidden">
+          <div style="display: flex; gap: 1rem; align-items: center; margin-bottom: 0.75rem;">
+            <div style="flex: 1;">
+              <label style="font-size: 0.7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Programming Language</label>
+              <select onchange="updateBuilderLanguage(${idx}, this.value)" style="padding: 0.4rem 0.6rem; font-size: 0.85rem; width: 100%;">
+                <option value="javascript">JavaScript (Node.js)</option>
+                <option value="python">Python 3</option>
+                <option value="java">Java 11</option>
+                <option value="c">C (GCC)</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group" style="margin-bottom:0.75rem;">
+            <label style="font-size:0.7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Initial Starter Template Code</label>
+            <textarea placeholder="function solve(input) {\n  // Write your code here\n  return;\n}" oninput="updateBuilderCodingTemplate(${idx}, this.value)" rows="4" style="font-family: monospace; font-size: 0.85rem; width: 100%; border: 1px solid var(--border-color); border-radius: 8px; padding: 0.5rem 0.75rem;"></textarea>
+          </div>
+          
+          <div style="margin-top: 1rem;">
+            <div style="font-size:0.7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+              <span>Test Cases</span>
+              <button type="button" class="btn btn-secondary" onclick="addTestcaseToQuestion(${idx})" style="padding: 0.25rem 0.5rem; font-size: 0.7rem; border-radius: 4px; margin: 0;"><i class="fa-solid fa-plus"></i> Add Test Case</button>
+            </div>
+            <div id="testcases-container-${idx}" style="display: flex; flex-direction: column; gap: 0.5rem;">
+              <!-- Test cases rendered dynamically -->
+            </div>
+          </div>
+        </div>
+      `;
+      listContainer.appendChild(item);
+    };
+
+    window.updateQuestionType = function(idx, type) {
+      const mcqFields = document.getElementById(`mcq-fields-${idx}`);
+      const codingFields = document.getElementById(`coding-fields-${idx}`);
+      
+      const currentQ = questionsBuilderArray[idx] ? questionsBuilderArray[idx].q : '';
+      
+      if (type === 'coding') {
+        mcqFields.classList.add('hidden');
+        codingFields.classList.remove('hidden');
+        
+        // Disable MCQ inputs so they do not block HTML5 form validation
+        const mcqInputs = mcqFields.querySelectorAll('input, select');
+        mcqInputs.forEach(input => {
+          input.disabled = true;
+          input.removeAttribute('required');
+        });
+        
+        questionsBuilderArray[idx] = {
+          type: 'coding',
+          q: currentQ,
+          language: 'javascript',
+          template: 'function solve(input) {\n  // Write your code here\n}',
+          testcases: [{ input: '', output: '' }]
+        };
+        
+        renderTestcasesForQuestion(idx);
+      } else {
+        mcqFields.classList.remove('hidden');
+        codingFields.classList.add('hidden');
+        
+        // Re-enable MCQ inputs and restore required validation
+        const mcqInputs = mcqFields.querySelectorAll('input, select');
+        mcqInputs.forEach(input => {
+          input.disabled = false;
+          input.setAttribute('required', 'required');
+        });
+        
+        // Clear test case DOM to avoid hidden required testcases validation blocking
+        const container = document.getElementById(`testcases-container-${idx}`);
+        if (container) {
+          container.innerHTML = '';
+        }
+        
+        questionsBuilderArray[idx] = {
+          type: 'mcq',
+          q: currentQ,
+          options: ['', '', '', ''],
+          answer: 0
+        };
+      }
+    };
+
+    window.renderTestcasesForQuestion = function(qIdx) {
+      const container = document.getElementById(`testcases-container-${qIdx}`);
+      if (!container) return;
+      
+      const qObj = questionsBuilderArray[qIdx];
+      if (!qObj || qObj.type !== 'coding') return;
+      
+      container.innerHTML = '';
+      
+      qObj.testcases.forEach((tc, tcIdx) => {
+        const item = document.createElement('div');
+        item.style.display = 'flex';
+        item.style.gap = '0.5rem';
+        item.style.alignItems = 'center';
+        item.innerHTML = `
+          <div style="flex: 1;">
+            <input type="text" placeholder="Input (e.g. 5)" value="${escapeHtml(tc.input)}" oninput="updateTestcaseInput(${qIdx}, ${tcIdx}, this.value)" required style="padding: 0.4rem 0.6rem; font-size: 0.8rem; width: 100%;">
+          </div>
+          <div style="flex: 1;">
+            <input type="text" placeholder="Expected Output (e.g. 10)" value="${escapeHtml(tc.output)}" oninput="updateTestcaseOutput(${qIdx}, ${tcIdx}, this.value)" required style="padding: 0.4rem 0.6rem; font-size: 0.8rem; width: 100%;">
+          </div>
+          <button type="button" class="btn btn-danger" onclick="removeTestcaseFromQuestion(${qIdx}, ${tcIdx})" style="padding: 0.4rem 0.6rem; font-size: 0.8rem; border-radius: 6px; margin: 0;"><i class="fa-solid fa-trash"></i></button>
+        `;
+        container.appendChild(item);
+      });
+    };
+
+    window.addTestcaseToQuestion = function(qIdx) {
+      if (!questionsBuilderArray[qIdx].testcases) {
+        questionsBuilderArray[qIdx].testcases = [];
+      }
+      questionsBuilderArray[qIdx].testcases.push({ input: '', output: '' });
+      renderTestcasesForQuestion(qIdx);
+    };
+
+    window.updateTestcaseInput = function(qIdx, tcIdx, val) {
+      if (questionsBuilderArray[qIdx] && questionsBuilderArray[qIdx].testcases[tcIdx]) {
+        questionsBuilderArray[qIdx].testcases[tcIdx].input = val;
+      }
+    };
+
+    window.updateTestcaseOutput = function(qIdx, tcIdx, val) {
+      if (questionsBuilderArray[qIdx] && questionsBuilderArray[qIdx].testcases[tcIdx]) {
+        questionsBuilderArray[qIdx].testcases[tcIdx].output = val;
+      }
+    };
+
+    window.removeTestcaseFromQuestion = function(qIdx, tcIdx) {
+      if (questionsBuilderArray[qIdx] && questionsBuilderArray[qIdx].testcases) {
+        questionsBuilderArray[qIdx].testcases.splice(tcIdx, 1);
+        renderTestcasesForQuestion(qIdx);
+      }
+    };
+
+    window.updateBuilderCodingTemplate = function(idx, val) {
+      if (questionsBuilderArray[idx]) questionsBuilderArray[idx].template = val;
+    };
+
+    window.updateBuilderLanguage = function(idx, lang) {
+      if (!questionsBuilderArray[idx]) return;
+      questionsBuilderArray[idx].language = lang;
+      
+      const templates = {
+        javascript: 'function solve(input) {\n  // Write your code here\n}',
+        python: 'def solve(input_val):\n    # Write your code here\n    pass',
+        java: 'public class Solution {\n    public static String solve(String input) {\n        // Write your code here\n        return "";\n    }\n}',
+        c: '#include <stdio.h>\n\nchar* solve(char* input) {\n    // Write your code here\n    return "";\n}'
+      };
+      
+      const container = document.getElementById(`coding-fields-${idx}`);
+      if (container) {
+        const textarea = container.querySelector('textarea');
+        if (textarea) {
+          textarea.placeholder = templates[lang];
+          const currentVal = textarea.value.trim();
+          const isDefault = Object.values(templates).some(t => t.trim() === currentVal) || currentVal === '';
+          if (isDefault) {
+            textarea.value = templates[lang];
+            questionsBuilderArray[idx].template = templates[lang];
+          }
+        }
+      }
+    };
+
+    window.removeQuestionFromBuilder = function(idx) {
+      const el = document.getElementById(`q-builder-item-${idx}`);
+      if (el) el.remove();
+      questionsBuilderArray[idx] = null;
+    };
+
+    window.updateBuilderQuestionText = function(idx, val) {
+      if (questionsBuilderArray[idx]) questionsBuilderArray[idx].q = val;
+    };
+
+    window.updateBuilderOption = function(idx, optIdx, val) {
+      if (questionsBuilderArray[idx]) questionsBuilderArray[idx].options[optIdx] = val;
+    };
+
+    window.updateBuilderAnswer = function(idx, val) {
+      if (questionsBuilderArray[idx]) questionsBuilderArray[idx].answer = parseInt(val, 10);
+    };
+
+    // --- Dynamic database syncing ---
+    function setupDatabaseListeners() {
+      if (!db) return;
+      unsubscribeAll();
+
+      // Stats snapshot
+      db.collection('insightflux_students').onSnapshot(snap => {
+        document.getElementById('stat-students-count').textContent = snap.size;
+      });
+      db.collection('insightflux_student_tests').onSnapshot(snap => {
+        document.getElementById('stat-tests-count').textContent = snap.size;
+      });
+      db.collection('insightflux_student_sessions').onSnapshot(snap => {
+        document.getElementById('stat-courses-count').textContent = snap.size;
+      });
+      db.collection('insightflux_student_submissions').where('status', '==', 'Auto-Submitted').onSnapshot(snap => {
+        document.getElementById('stat-violations-count').textContent = snap.size;
+      });
+
+      // 1. Students list sync
+      activeListeners['students'] = db.collection('insightflux_students')
+        .orderBy('createdAt', 'desc')
+        .onSnapshot(snapshot => {
+          const tbody = document.getElementById('students-table-body');
+          tbody.innerHTML = '';
+          if (snapshot.empty) {
+            tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--text-muted);">No student accounts found.</td></tr>`;
+            return;
+          }
+          snapshot.forEach(doc => {
+            const student = doc.data();
+            tbody.innerHTML += `
+              <tr>
+                <td style="font-weight:600;">${escapeHtml(student.name)}</td>
+                <td style="font-family:monospace; color:var(--text-muted);">${escapeHtml(doc.id)}</td>
+                <td style="font-family:monospace; color:var(--text-muted);">${escapeHtml(student.pass)}</td>
+                <td style="text-align:center;">
+                  <button class="btn btn-danger" onclick="deleteCloudRecord('insightflux_students', '${doc.id}')" style="padding:0.4rem 0.75rem; font-size:0.8rem;"><i class="fa-solid fa-trash"></i> Delete</button>
+                </td>
+              </tr>
+            `;
+          });
+        });
+
+      // 2. Assessments directory sync
+      activeListeners['assessments'] = db.collection('insightflux_student_tests')
+        .orderBy('createdAt', 'desc')
+        .onSnapshot(snapshot => {
+          const container = document.getElementById('assessments-list-tbody');
+          container.innerHTML = '';
+          if (snapshot.empty) {
+            container.innerHTML = `<div style="text-align:center; color:var(--text-muted); padding:2rem;">No assessments defined.</div>`;
+            return;
+          }
+          snapshot.forEach(doc => {
+            const test = doc.data();
+            container.innerHTML += `
+              <div class="card" style="display:flex; flex-direction:column; gap:0.5rem; border-color:#E9E9F0;">
+                <div style="display:flex; justify-content:space-between; align-items:start;">
+                  <h4 style="font-family:'Outfit',sans-serif; font-size:1rem; font-weight:700;">${escapeHtml(test.title)}</h4>
+                  <button class="btn btn-danger" onclick="deleteCloudRecord('insightflux_student_tests', '${doc.id}')" style="padding:0.35rem 0.65rem; font-size:0.75rem; border-radius:6px;"><i class="fa-solid fa-trash"></i> Delete</button>
+                </div>
+                <p style="font-size:0.78rem; color:var(--text-muted);">${escapeHtml(test.desc)}</p>
+                <div style="font-size:0.75rem; font-weight:600; color:var(--primary-color); display:flex; gap:1rem;">
+                  <span><i class="fa-regular fa-clock"></i> ${test.duration / 60} Minutes</span>
+                  <span><i class="fa-solid fa-circle-question"></i> ${test.questions ? test.questions.length : 0} Questions</span>
+                </div>
+              </div>
+            `;
+          });
+        });
+
+      // 3. Video sessions sync
+      activeListeners['courses'] = db.collection('insightflux_student_sessions')
+        .orderBy('createdAt', 'desc')
+        .onSnapshot(snapshot => {
+          const tbody = document.getElementById('courses-table-body');
+          tbody.innerHTML = '';
+          if (snapshot.empty) {
+            tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--text-muted);">No courses published yet.</td></tr>`;
+            return;
+          }
+          snapshot.forEach(doc => {
+            const c = doc.data();
+            tbody.innerHTML += `
+              <tr>
+                <td>
+                  <strong style="display:block;">${escapeHtml(c.title)}</strong>
+                  <span style="font-size:0.75rem; color:var(--text-muted); display:block; max-width:260px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHtml(c.desc)}</span>
+                </td>
+                <td style="font-weight:600; color:var(--primary-color);">${escapeHtml(c.duration)}</td>
+                <td style="font-family:monospace; color:var(--text-muted); font-size:0.75rem; max-width:200px; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(c.videoUrl)}</td>
+                <td style="text-align:center;">
+                  <button class="btn btn-danger" onclick="deleteCloudRecord('insightflux_student_sessions', '${doc.id}')" style="padding:0.4rem 0.75rem; font-size:0.8rem;"><i class="fa-solid fa-trash"></i> Delete</button>
+                </td>
+              </tr>
+            `;
+          });
+        });
+
+      // 4. Daily tasks sync
+      activeListeners['tasks'] = db.collection('insightflux_student_tasks')
+        .orderBy('createdAt', 'desc')
+        .onSnapshot(snapshot => {
+          const tbody = document.getElementById('tasks-table-body');
+          tbody.innerHTML = '';
+          if (snapshot.empty) {
+            tbody.innerHTML = `<tr><td colspan="3" style="text-align:center; color:var(--text-muted);">No daily tasks published.</td></tr>`;
+            return;
+          }
+          snapshot.forEach(doc => {
+            const t = doc.data();
+            tbody.innerHTML += `
+              <tr>
+                <td style="font-weight:700;">${escapeHtml(t.title)}</td>
+                <td style="color:var(--text-muted); font-size:0.8rem; max-width:280px;">${escapeHtml(t.desc)}</td>
+                <td style="text-align:center;">
+                  <button class="btn btn-danger" onclick="deleteCloudRecord('insightflux_student_tasks', '${doc.id}')" style="padding:0.4rem 0.75rem; font-size:0.8rem;"><i class="fa-solid fa-trash"></i> Delete</button>
+                </td>
+              </tr>
+            `;
+          });
+        });
+
+      // 5. Student submissions & cheating log sync
+      activeListeners['submissions'] = db.collection('insightflux_student_submissions')
+        .orderBy('timestamp', 'desc')
+        .onSnapshot(snapshot => {
+          const dBody = document.getElementById('dashboard-recent-submissions');
+          const vBody = document.getElementById('violations-table-body');
+          
+          dBody.innerHTML = '';
+          vBody.innerHTML = '';
+          
+          if (snapshot.empty) {
+            const emptyTr = `<tr><td colspan="7" style="text-align:center; color:var(--text-muted); padding:2rem;">No test history submitted.</td></tr>`;
+            dBody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--text-muted); padding:2rem;">No test history submitted.</td></tr>`;
+            vBody.innerHTML = emptyTr;
+            return;
+          }
+
+          snapshot.forEach(doc => {
+            const data = doc.data();
+            const dateStr = data.timestamp ? new Date(data.timestamp.seconds * 1000).toLocaleString() : '--';
+            const badgeClass = data.status === 'Submitted' ? 'badge-success' : 'badge-error';
+            const violationReason = data.status === 'Submitted' ? '--' : (data.reason || 'Focus Lost');
+            
+            // Build Row HTML
+            const rowHTML = `
+              <tr>
+                <td style="font-weight:700;">${escapeHtml(data.studentName)}</td>
+                <td>${escapeHtml(data.testTitle)}</td>
+                <td style="font-weight:800; color:var(--primary-color);">${data.score} / ${data.totalQuestions}</td>
+                <td style="font-family:monospace; color:var(--text-muted); font-size:0.75rem;">${dateStr}</td>
+                <td><span class="badge ${badgeClass}">${data.status}</span></td>
+                <td style="color:#EF4444; font-size:0.8rem; font-weight:600;">${escapeHtml(violationReason)}</td>
+                <td class="action-cell-violation" style="text-align:center;">
+                  <button class="btn btn-danger" onclick="deleteCloudRecord('insightflux_student_submissions', '${doc.id}')" style="padding:0.35rem 0.65rem; font-size:0.75rem; border-radius:6px;"><i class="fa-solid fa-trash"></i> Delete</button>
+                </td>
+              </tr>
+            `;
+
+            // Dashboard only gets first 5, Violations gets all
+            if (dBody.children.length < 5) {
+              // Dashboard row has 6 columns (no delete action)
+              dBody.innerHTML += `
+                <tr>
+                  <td style="font-weight:700;">${escapeHtml(data.studentName)}</td>
+                  <td>${escapeHtml(data.testTitle)}</td>
+                  <td style="font-weight:800; color:var(--primary-color);">${data.score} / ${data.totalQuestions}</td>
+                  <td style="font-family:monospace; color:var(--text-muted); font-size:0.75rem;">${dateStr}</td>
+                  <td><span class="badge ${badgeClass}">${data.status}</span></td>
+                  <td style="color:#EF4444; font-size:0.8rem; font-weight:600;">${escapeHtml(violationReason)}</td>
+                </tr>
+              `;
+            }
+            vBody.innerHTML += rowHTML;
+          });
+        });
+    }
+
+    function unsubscribeAll() {
+      Object.keys(activeListeners).forEach(key => {
+        if (activeListeners[key]) {
+          activeListeners[key]();
+        }
+      });
+      activeListeners = {};
+    }
+
+    // --- Save Forms Handlers ---
+    
+    // Register Student Account
+    studentForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!db) return;
+
+      const name = document.getElementById('student-name').value.trim();
+      const u = document.getElementById('student-username').value.trim().toLowerCase();
+      const p = document.getElementById('student-password').value.trim();
+
+      try {
+        const doc = await db.collection('insightflux_students').doc(u).get();
+        if (doc.exists) {
+          alert("A student with this username is already registered!");
+          return;
+        }
+
+        await db.collection('insightflux_students').doc(u).set({
+          name: name,
+          id: u,
+          pass: p,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        alert("Student registered successfully!");
+        studentForm.reset();
+      } catch (err) {
+        console.error(err);
+        alert("Registration failed!");
+      }
+    });
+
+    // Deploy Test
+    testForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!db) return;
+
+      const title = document.getElementById('test-title').value.trim();
+      const desc = document.getElementById('test-desc').value.trim();
+      const durationVal = parseInt(document.getElementById('test-duration').value, 10) * 60;
+
+      // Filter out deleted/empty builder elements
+      const finalQuestions = questionsBuilderArray.filter(q => q !== null && q.q.trim() !== '');
+      if (finalQuestions.length === 0) {
+        alert("Please add at least one question to the assessment!");
+        return;
+      }
+
+      // Check if all coding questions have at least one test case
+      const hasEmptyCodingTest = finalQuestions.some(q => q.type === 'coding' && (!q.testcases || q.testcases.length === 0));
+      if (hasEmptyCodingTest) {
+        alert("All coding problems must have at least one test case!");
+        return;
+      }
+
+      try {
+        await db.collection('insightflux_student_tests').add({
+          title: title,
+          desc: desc,
+          duration: durationVal,
+          questions: finalQuestions,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        alert("Assessment deployed successfully to Student Portal!");
+        testForm.reset();
+        document.getElementById('quiz-questions-builder-list').innerHTML = '';
+        questionsBuilderArray = [];
+      } catch (err) {
+        console.error(err);
+        alert("Assessment deployment failed!");
+      }
+    });
+
+    // Add Course Video
+    courseForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!db) return;
+
+      const title = document.getElementById('course-title').value.trim();
+      const duration = document.getElementById('course-duration').value.trim();
+      const desc = document.getElementById('course-desc').value.trim();
+      const videoUrl = document.getElementById('course-video').value.trim();
+
+      try {
+        await db.collection('insightflux_student_sessions').add({
+          title: title,
+          duration: duration,
+          desc: desc,
+          videoUrl: videoUrl,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        alert("Course session published!");
+        courseForm.reset();
+      } catch (err) {
+        console.error(err);
+        alert("Course publishing failed!");
+      }
+    });
+
+    // Add Daily Task
+    taskForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!db) return;
+
+      const title = document.getElementById('task-title').value.trim();
+      const desc = document.getElementById('task-desc').value.trim();
+
+      try {
+        await db.collection('insightflux_student_tasks').add({
+          title: title,
+          desc: desc,
+          createdAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        alert("Daily task published!");
+        taskForm.reset();
+      } catch (err) {
+        console.error(err);
+        alert("Task publishing failed!");
+      }
+    });
+
+    // --- Delete Record Handler ---
+    window.deleteCloudRecord = async function(collection, id) {
+      if (confirm("Are you sure you want to delete this record permanently?")) {
+        try {
+          await db.collection(collection).doc(id).delete();
+          alert("Deleted successfully!");
+        } catch (err) {
+          console.error(err);
+          alert("Deletion failed!");
+        }
+      }
+    };
+
+    // Save Profile Settings Form
+    const profileForm = document.getElementById('trainer-profile-settings-form');
+    profileForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!db || !loggedInTrainer) return;
+
+      const name = document.getElementById('profile-name').value.trim();
+      const pass = document.getElementById('profile-password').value.trim();
+      const specialization = document.getElementById('profile-specialization').value.trim();
+
+      try {
+        await db.collection('insightflux_trainers').doc(loggedInTrainer).update({
+          name: name,
+          pass: pass,
+          specialization: specialization,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        alert("Profile details updated successfully!");
+        checkAuthState(); // Refresh header and prefill
+      } catch (err) {
+        console.error(err);
+        alert("Failed to update profile settings: " + err.message);
+      }
+    });
+
+    // Helper Utils
+    function escapeHtml(text) {
+      if (!text) return '';
+      return text
+        .toString()
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+  </script>
+</body>
+</html>
